@@ -331,6 +331,24 @@
           </div>
         </div>
 
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 mb-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-semibold text-slate-600 flex items-center gap-1">
+              <i data-lucide="filter" class="w-3.5 h-3.5 text-sky-600"></i> Filter:
+            </span>
+            <select id="events-group-filter" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="all">All Groups</option>
+            </select>
+            <select id="events-gender-filter" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="all">All Genders</option>
+              <option value="Boys">Boys</option>
+              <option value="Girls">Girls</option>
+              <option value="Mixed">Mixed</option>
+            </select>
+          </div>
+          <span id="events-showing-count" class="text-[11px] font-semibold text-slate-500">0 events</span>
+        </div>
+
         <div class="overflow-x-auto table-scroll">
           <table class="w-full text-left text-sm">
             <thead>
@@ -1515,10 +1533,19 @@
 
         const tbody = document.getElementById('events-tbody');
         const lanes = Number(m.lanes) || 8;
-        const sortedEvents = [...state.events].sort((a, b) => a.num - b.num);
+        const evGrpFilter = document.getElementById('events-group-filter') ? document.getElementById('events-group-filter').value : 'all';
+        const evGenFilter = document.getElementById('events-gender-filter') ? document.getElementById('events-gender-filter').value : 'all';
+        const sortedEvents = [...state.events]
+          .filter(ev => (evGrpFilter === 'all' || ev.ageGroup === evGrpFilter) && (evGenFilter === 'all' || ev.gender === evGenFilter))
+          .sort((a, b) => a.num - b.num);
+
+        const countEl = document.getElementById('events-showing-count');
+        if (countEl) {
+          countEl.textContent = `Showing ${sortedEvents.length} of ${state.events.length} events`;
+        }
 
         if (sortedEvents.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-xs">No events configured yet. Click "Add Event" to start.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-xs">${state.events.length === 0 ? 'No events configured yet. Click "Create SFI Events" or "Add Event" to start.' : 'No events match the selected group/gender filter.'}</td></tr>`;
           return;
         }
 
@@ -1598,6 +1625,12 @@
         const hlGrpPrev = hlGrp.value;
         hlGrp.innerHTML = grpOpts;
         if (hlGrpPrev && [...hlGrp.options].some(o => o.value === hlGrpPrev)) hlGrp.value = hlGrpPrev;
+        const evGrp = document.getElementById('events-group-filter');
+        if (evGrp) {
+          const evGrpPrev = evGrp.value;
+          evGrp.innerHTML = grpOpts;
+          if (evGrpPrev && [...evGrp.options].some(o => o.value === evGrpPrev)) evGrp.value = evGrpPrev;
+        }
 
         // Teams filter
         const teams = [...new Set(state.entries.map(e => e.team).filter(Boolean))].sort();
@@ -2358,6 +2391,8 @@
       document.querySelectorAll('[data-close-modal]').forEach(btn => {
         btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
       });
+      document.getElementById('events-group-filter').addEventListener('change', renderSetupTab);
+      document.getElementById('events-gender-filter').addEventListener('change', renderSetupTab);
       document.getElementById('btn-open-add-event').addEventListener('click', () => openModal('modal-event'));
 
       document.getElementById('btn-open-sfi-modal').addEventListener('click', () => openModal('modal-sfi'));
