@@ -1388,6 +1388,50 @@
           </div>
         </div>
 
+        <!-- Login History & Devices (Real-Time Cloud Synced) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="history" class="w-4 h-4 text-sky-400"></i>
+              <div>
+                <h3 class="text-sm font-bold leading-tight">Login History &amp; Devices</h3>
+                <p class="text-[11px] text-slate-300">Track who logged in, which Login ID, device &amp; browser — synced live across devices</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="login-log-search" type="text" placeholder="Search ID / device..." class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-xs text-white placeholder-slate-400 outline-none focus:ring-2 focus:ring-sky-500 w-40" />
+              <button id="btn-log-refresh" type="button" class="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold rounded-lg flex items-center gap-1 transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
+              </button>
+              <button id="btn-log-export" type="button" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold rounded-lg flex items-center gap-1 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+              </button>
+              <button id="btn-log-clear" type="button" class="px-2.5 py-1.5 bg-rose-600/90 hover:bg-rose-700 text-white text-[11px] font-semibold rounded-lg flex items-center gap-1 transition">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Clear
+              </button>
+            </div>
+          </div>
+          <div class="p-4">
+            <div class="overflow-x-auto max-h-96 overflow-y-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] sticky top-0 border-b border-slate-200">
+                  <tr>
+                    <th class="px-3 py-2.5 font-bold">Date &amp; Time</th>
+                    <th class="px-3 py-2.5 font-bold">User / Role</th>
+                    <th class="px-3 py-2.5 font-bold">Login ID / Email</th>
+                    <th class="px-3 py-2.5 font-bold">Device &amp; Browser</th>
+                    <th class="px-3 py-2.5 font-bold text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="login-history-tbody" class="divide-y divide-slate-100">
+                  <tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">No login history recorded yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-2">Shows the latest 250 login events (Signed In, Signed Out, Failed Attempts) synced via Supabase Cloud.</p>
+          </div>
+        </div>
+
         <!-- Supabase Real-Time Cloud Sync Card -->
         <div class="bg-white rounded-2xl shadow-sm border border-sky-200 overflow-hidden">
           <div class="px-5 py-3.5 bg-gradient-to-r from-ocean-900 to-sky-800 text-white flex flex-wrap items-center justify-between gap-2">
@@ -4984,6 +5028,126 @@ Password: ${u.password}`;
         input.type = input.type === 'password' ? 'text' : 'password';
       });
 
+            const LOGIN_LOGS_KEY = 'swimmeet_pro_login_logs_v1';
+      let lastLogsHash = '';
+
+      function detectDeviceInfo() {
+        const ua = navigator.userAgent || '';
+        let deviceType = 'Desktop';
+        if (/iPad|Tablet/i.test(ua)) deviceType = 'Tablet';
+        else if (/Mobi|Android|iPhone|iPod/i.test(ua)) deviceType = 'Mobile';
+
+        let os = 'Unknown OS';
+        if (/Android/i.test(ua)) os = 'Android';
+        else if (/iPhone/i.test(ua)) os = 'iPhone (iOS)';
+        else if (/iPad/i.test(ua)) os = 'iPad (iPadOS)';
+        else if (/Windows NT 10\.0/i.test(ua)) os = 'Windows';
+        else if (/Windows/i.test(ua)) os = 'Windows';
+        else if (/Mac OS X/i.test(ua)) os = 'macOS';
+        else if (/CrOS/i.test(ua)) os = 'ChromeOS';
+        else if (/Linux/i.test(ua)) os = 'Linux';
+
+        let browser = 'Browser';
+        if (/Edg\//i.test(ua)) browser = 'Edge';
+        else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+        else if (/SamsungBrowser/i.test(ua)) browser = 'Samsung Internet';
+        else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = 'Chrome';
+        else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+        else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = 'Safari';
+
+        const screenTxt = (window.screen && window.screen.width) ? `${window.screen.width}×${window.screen.height}` : '';
+        return {
+          deviceType,
+          os,
+          browser,
+          label: `${deviceType} — ${os} (${browser})`,
+          screen: screenTxt
+        };
+      }
+
+      function loadLoginLogs() {
+        try {
+          const raw = localStorage.getItem(LOGIN_LOGS_KEY);
+          if (raw) {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr)) return arr;
+          }
+        } catch (e) {}
+        return [];
+      }
+
+      function saveLoginLogs(logs, pushCloud = true) {
+        const trimmed = (logs || []).slice(0, 250);
+        try { localStorage.setItem(LOGIN_LOGS_KEY, JSON.stringify(trimmed)); } catch (e) {}
+        renderLoginHistory();
+        if (pushCloud && typeof pushLoginLogsToCloud === 'function') {
+          pushLoginLogsToCloud(trimmed);
+        }
+      }
+
+      function recordLoginEvent({ name, email, role, isOwner, status }) {
+        const dev = detectDeviceInfo();
+        const entry = {
+          id: 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          ts: new Date().toISOString(),
+          name: name || 'Unknown',
+          email: email || '-',
+          role: isOwner ? 'Owner' : (role || 'User'),
+          device: dev.label,
+          deviceType: dev.deviceType,
+          screen: dev.screen,
+          status: status || 'Signed In'
+        };
+        const logs = loadLoginLogs();
+        logs.unshift(entry);
+        saveLoginLogs(logs, true);
+      }
+
+      function renderLoginHistory() {
+        const tbody = document.getElementById('login-history-tbody');
+        if (!tbody) return;
+        const q = ((document.getElementById('login-log-search') || {}).value || '').trim().toLowerCase();
+        const logs = loadLoginLogs().filter(l => {
+          if (!q) return true;
+          return `${l.name} ${l.email} ${l.role} ${l.device} ${l.status}`.toLowerCase().includes(q);
+        });
+        if (logs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">No matching login records found.</td></tr>';
+          return;
+        }
+        const badgeStyles = {
+          'Signed In': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+          'Signed Out': 'bg-slate-100 text-slate-700 border-slate-200',
+          'Failed Login': 'bg-rose-100 text-rose-700 border-rose-200',
+          'Disabled': 'bg-amber-100 text-amber-800 border-amber-200'
+        };
+        tbody.innerHTML = logs.map(l => {
+          const dt = l.ts ? new Date(l.ts) : new Date();
+          const dateStr = dt.toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' });
+          const timeStr = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          const bStyle = badgeStyles[l.status] || badgeStyles['Signed In'];
+          const iconTxt = l.deviceType === 'Mobile' ? '📱' : (l.deviceType === 'Tablet' ? '📲' : '💻');
+          return `<tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 whitespace-nowrap">
+              <div class="font-semibold text-slate-800">${dateStr}</div>
+              <div class="text-[10px] text-slate-500 font-mono">${timeStr}</div>
+            </td>
+            <td class="px-3 py-2.5">
+              <div class="font-bold text-slate-900">${escapeHtml(l.name || 'Unknown')}</div>
+              <div class="text-[10px] text-sky-700 font-semibold">${escapeHtml(l.role || 'User')}</div>
+            </td>
+            <td class="px-3 py-2.5 font-mono text-[11px] text-slate-700">${escapeHtml(l.email || '-')}</td>
+            <td class="px-3 py-2.5">
+              <div class="font-semibold text-slate-800">${iconTxt} ${escapeHtml(l.device || 'Unknown Device')}</div>
+              ${l.screen ? `<div class="text-[10px] text-slate-400">${escapeHtml(l.screen)}</div>` : ''}
+            </td>
+            <td class="px-3 py-2.5 text-center whitespace-nowrap">
+              <span class="inline-block px-2 py-0.5 rounded-full border text-[10px] font-bold ${bStyle}">${escapeHtml(l.status || 'Signed In')}</span>
+            </td>
+          </tr>`;
+        }).join('');
+      }
+
       document.getElementById('form-login').addEventListener('submit', (e) => {
         e.preventDefault();
         const email = document.getElementById('login-email').value.trim().toLowerCase();
@@ -4993,11 +5157,13 @@ Password: ${u.password}`;
         const users = loadUsers();
         const found = users.find(u => u.email.toLowerCase() === email && u.password === password);
         if (!found) {
+          recordLoginEvent({ name: 'Unknown User', email, role: 'Unverified', isOwner: false, status: 'Failed Login' });
           errBox.textContent = 'Invalid login ID or password. Only Owner-issued accounts can sign in.';
           errBox.classList.remove('hidden');
           return;
         }
         if (found.active === false) {
+          recordLoginEvent({ name: found.name, email: found.email, role: found.role, isOwner: Boolean(found.isOwner), status: 'Disabled' });
           errBox.textContent = 'This account has been disabled by the Meet Owner.';
           errBox.classList.remove('hidden');
           return;
@@ -5012,6 +5178,7 @@ Password: ${u.password}`;
           permissions: found.permissions || {}
         };
         setCurrentUser(sessionUser);
+        recordLoginEvent({ name: found.name, email: found.email, role: found.role, isOwner: Boolean(found.isOwner), status: 'Signed In' });
         applySessionUI(sessionUser);
         toast(`Welcome, ${found.name}!`, 'success');
       });
@@ -5146,6 +5313,10 @@ Password: ${u.password}`;
       });
 
       document.getElementById('btn-logout').addEventListener('click', () => {
+        const prev = getCurrentUser();
+        if (prev) {
+          recordLoginEvent({ name: prev.name, email: prev.email, role: prev.role, isOwner: Boolean(prev.isOwner), status: 'Signed Out' });
+        }
         setCurrentUser(null);
         document.getElementById('login-password').value = '';
         applySessionUI(null);
@@ -5437,6 +5608,15 @@ Password: ${u.password}`;
                 }
               }
             )
+            .on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table: 'meet_sync', filter: `id=eq.${cfg.roomId}__login_logs` },
+              (payload) => {
+                if (payload && payload.new && payload.new.meet_data) {
+                  applyRemoteLoginLogs(payload.new.meet_data);
+                }
+              }
+            )
             .subscribe((status) => {
               if (status === 'SUBSCRIBED') {
                 updateCloudUI('live', 'Live Cloud');
@@ -5497,9 +5677,153 @@ Password: ${u.password}`;
         });
       }
 
+      function applyRemoteLoginLogs(remotePayload) {
+        if (!remotePayload || !Array.isArray(remotePayload.logs)) return false;
+        // Merge unique by id, newest first
+        const map = new Map();
+        loadLoginLogs().forEach(item => { if (item && item.id) map.set(item.id, item); });
+        remotePayload.logs.forEach(item => { if (item && item.id) map.set(item.id, item); });
+        const merged = Array.from(map.values())
+          .sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || '')))
+          .slice(0, 250);
+        const h = JSON.stringify(merged);
+        if (h === lastLogsHash) return false;
+        lastLogsHash = h;
+        try { localStorage.setItem(LOGIN_LOGS_KEY, h); } catch (e) {}
+        renderLoginHistory();
+        return true;
+      }
+
+      async function pushLoginLogsToCloud(logsArr) {
+        const cfg = loadCloudCfg();
+        if (!supaClient || !cfg.url || !cfg.key) return;
+        const logs = Array.isArray(logsArr) ? logsArr : loadLoginLogs();
+        try {
+          // Pull & merge latest so concurrent mobile logins don't overwrite each other
+          const { data } = await supaClient
+            .from('meet_sync')
+            .select('meet_data')
+            .eq('id', cfg.roomId + '__login_logs')
+            .maybeSingle();
+          const map = new Map();
+          if (data && data.meet_data && Array.isArray(data.meet_data.logs)) {
+            data.meet_data.logs.forEach(item => { if (item && item.id) map.set(item.id, item); });
+          }
+          logs.forEach(item => { if (item && item.id) map.set(item.id, item); });
+          const merged = Array.from(map.values())
+            .sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || '')))
+            .slice(0, 250);
+          await supaClient
+            .from('meet_sync')
+            .upsert({
+              id: cfg.roomId + '__login_logs',
+              meet_data: { logs: merged },
+              updated_at: new Date().toISOString()
+            }, { onConflict: 'id' });
+          lastLogsHash = JSON.stringify(merged);
+          try { localStorage.setItem(LOGIN_LOGS_KEY, lastLogsHash); } catch (e) {}
+          renderLoginHistory();
+        } catch (err) {
+          console.error('Supabase logs push error:', err);
+        }
+      }
+
+      async function pullLoginLogsFromCloud() {
+        const cfg = loadCloudCfg();
+        if (!supaClient) return;
+        try {
+          const { data, error } = await supaClient
+            .from('meet_sync')
+            .select('meet_data')
+            .eq('id', cfg.roomId + '__login_logs')
+            .maybeSingle();
+          if (!error && data && data.meet_data) {
+            applyRemoteLoginLogs(data.meet_data);
+          }
+        } catch (err) {
+          console.error('Supabase logs pull error:', err);
+        }
+      }
+
+      const logSearchEl = document.getElementById('login-log-search');
+      if (logSearchEl) logSearchEl.addEventListener('input', renderLoginHistory);
+
+      const btnLogRefresh = document.getElementById('btn-log-refresh');
+      if (btnLogRefresh) {
+        btnLogRefresh.addEventListener('click', async () => {
+          await pullLoginLogsFromCloud();
+          renderLoginHistory();
+          toast('Login history refreshed!', 'info');
+        });
+      }
+
+      const btnLogClear = document.getElementById('btn-log-clear');
+      let clearLogArmed = false;
+      let clearLogTimer = null;
+      if (btnLogClear) {
+        btnLogClear.addEventListener('click', async () => {
+          if (!clearLogArmed) {
+            clearLogArmed = true;
+            btnLogClear.dataset.origHtml = btnLogClear.innerHTML;
+            btnLogClear.textContent = 'Confirm Clear?';
+            clearTimeout(clearLogTimer);
+            clearLogTimer = setTimeout(() => {
+              clearLogArmed = false;
+              if (btnLogClear.dataset.origHtml) btnLogClear.innerHTML = btnLogClear.dataset.origHtml;
+            }, 4000);
+            return;
+          }
+          clearLogArmed = false;
+          clearTimeout(clearLogTimer);
+          if (btnLogClear.dataset.origHtml) btnLogClear.innerHTML = btnLogClear.dataset.origHtml;
+          localStorage.setItem(LOGIN_LOGS_KEY, '[]');
+          lastLogsHash = '[]';
+          renderLoginHistory();
+          const cfg = loadCloudCfg();
+          if (supaClient) {
+            try {
+              await supaClient.from('meet_sync').upsert({
+                id: cfg.roomId + '__login_logs',
+                meet_data: { logs: [] },
+                updated_at: new Date().toISOString()
+              }, { onConflict: 'id' });
+            } catch (e) {}
+          }
+          toast('Login history cleared.', 'info');
+        });
+      }
+
+      const btnLogExport = document.getElementById('btn-log-export');
+      if (btnLogExport) {
+        btnLogExport.addEventListener('click', () => {
+          const logs = loadLoginLogs();
+          if (logs.length === 0) {
+            toast('No login logs to export.', 'warning');
+            return;
+          }
+          const rows = [['Date & Time', 'Name', 'Role', 'Login ID / Email', 'Device & Browser', 'Screen', 'Status']];
+          logs.forEach(l => {
+            rows.push([
+              l.ts ? new Date(l.ts).toLocaleString() : '',
+              l.name || '',
+              l.role || '',
+              l.email || '',
+              l.device || '',
+              l.screen || '',
+              l.status || ''
+            ]);
+          });
+          const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+          downloadBlob(csv, 'SwimMeet_Login_History.csv', 'text/csv;charset=utf-8;');
+          toast('Login history exported to CSV!', 'success');
+        });
+      }
+
+      renderLoginHistory();
+
       // Initial render gated by auth session + start live cloud sync
       applySessionUI(getCurrentUser());
-      initSupabaseCloud();
+      initSupabaseCloud().then(() => pullLoginLogsFromCloud());
     })();
   </script>
 </body>
