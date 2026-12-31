@@ -439,10 +439,33 @@
                 <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Auto Match All
               </button>
               <button id="btn-cancel-import" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition">Clear</button>
+              <button id="btn-direct-excel-import" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm flex items-center gap-1.5 transition">
+                <i data-lucide="zap" class="w-4 h-4"></i> Import Directly (Use Excel Events)
+              </button>
               <button id="btn-confirm-import" class="px-4 py-2 bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
-                <i data-lucide="check-circle-2" class="w-4 h-4"></i> Import Entries to Events
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i> Import Matched
               </button>
             </div>
+          </div>
+
+          <!-- Preview Filter & Sort Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="font-semibold text-slate-600">Preview Sort &amp; Filter:</span>
+              <select id="import-group-filter" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs bg-white outline-none">
+                <option value="all">All Groups</option>
+              </select>
+              <select id="import-preview-sort" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs bg-white outline-none">
+                <option value="original">Sort: Excel Row Order</option>
+                <option value="group">Sort: Group Wise → Event</option>
+                <option value="age-asc">Sort: Age (Low → High)</option>
+                <option value="age-desc">Sort: Age (High → Low)</option>
+                <option value="name">Sort: Swimmer Name (A–Z)</option>
+                <option value="team">Sort: Team / Club</option>
+                <option value="unmatched">Sort: Unmatched First</option>
+              </select>
+            </div>
+            <span id="import-showing-count" class="text-[11px] font-semibold text-slate-500">0 rows</span>
           </div>
 
           <!-- Preview Table -->
@@ -452,6 +475,7 @@
                 <tr>
                   <th class="py-2 px-3">#</th>
                   <th class="py-2 px-3">Swimmer</th>
+                  <th class="py-2 px-3">Group</th>
                   <th class="py-2 px-3">Team</th>
                   <th class="py-2 px-3">Gender / Age</th>
                   <th class="py-2 px-3">Excel Event</th>
@@ -492,11 +516,17 @@
             <select id="startlist-event-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
               <option value="all">All Events</option>
             </select>
+            <select id="startlist-group-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
+              <option value="all">All Groups</option>
+            </select>
             <select id="startlist-team-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
               <option value="all">All Teams / Clubs</option>
             </select>
             <select id="startlist-sort" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
               <option value="event">Sort: Event # → Seed Time</option>
+              <option value="group">Sort: Group Wise → Event #</option>
+              <option value="age-asc">Sort: Age (Low → High)</option>
+              <option value="age-desc">Sort: Age (High → Low)</option>
               <option value="name">Sort: Swimmer Name (A–Z)</option>
               <option value="team">Sort: Team / Club</option>
             </select>
@@ -548,6 +578,13 @@
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm no-print">
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2.5">
+            <select id="heatlist-group-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
+              <option value="all">All Groups</option>
+            </select>
+            <select id="heatlist-sort" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
+              <option value="event">Order: Event #</option>
+              <option value="group">Order: Group Wise</option>
+            </select>
             <select id="heatlist-event-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
               <option value="all">All Events</option>
             </select>
@@ -1549,6 +1586,19 @@
         const enEv = document.getElementById('en-event');
         enEv.innerHTML = evOpts;
 
+        // Groups filter (Start List & Heat List)
+        const groups = [...new Set(state.events.map(e => e.ageGroup).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        const grpOpts = `<option value="all">All Groups (${groups.length})</option>` +
+          groups.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+        const slGrp = document.getElementById('startlist-group-filter');
+        const slGrpPrev = slGrp.value;
+        slGrp.innerHTML = grpOpts;
+        if (slGrpPrev && [...slGrp.options].some(o => o.value === slGrpPrev)) slGrp.value = slGrpPrev;
+        const hlGrp = document.getElementById('heatlist-group-filter');
+        const hlGrpPrev = hlGrp.value;
+        hlGrp.innerHTML = grpOpts;
+        if (hlGrpPrev && [...hlGrp.options].some(o => o.value === hlGrpPrev)) hlGrp.value = hlGrpPrev;
+
         // Teams filter
         const teams = [...new Set(state.entries.map(e => e.team).filter(Boolean))].sort();
         const slTeam = document.getElementById('startlist-team-filter');
@@ -1560,6 +1610,7 @@
 
       function getFilteredStartList() {
         const q = document.getElementById('startlist-search').value.trim().toLowerCase();
+        const grpFilter = document.getElementById('startlist-group-filter').value;
         const evFilter = document.getElementById('startlist-event-filter').value;
         const teamFilter = document.getElementById('startlist-team-filter').value;
         const sortBy = document.getElementById('startlist-sort').value;
@@ -1573,17 +1624,29 @@
           return { ...en, event: ev, heat: hl.heat, lane: hl.lane };
         }).filter(item => item.event);
 
+        if (grpFilter !== 'all') list = list.filter(i => i.event.ageGroup === grpFilter);
         if (evFilter !== 'all') list = list.filter(i => i.eventId === evFilter);
         if (teamFilter !== 'all') list = list.filter(i => i.team === teamFilter);
         if (q) {
           list = list.filter(i =>
             i.name.toLowerCase().includes(q) ||
             (i.team || '').toLowerCase().includes(q) ||
-            i.event.name.toLowerCase().includes(q)
+            i.event.name.toLowerCase().includes(q) ||
+            (i.event.ageGroup || '').toLowerCase().includes(q)
           );
         }
 
-        if (sortBy === 'name') {
+        if (sortBy === 'group') {
+          list.sort((a, b) =>
+            (a.event.ageGroup || '').localeCompare(b.event.ageGroup || '') ||
+            (a.event.num - b.event.num) ||
+            parseTimeToSeconds(a.seedTime) - parseTimeToSeconds(b.seedTime)
+          );
+        } else if (sortBy === 'age-asc') {
+          list.sort((a, b) => (Number(a.age) || 999) - (Number(b.age) || 999) || (a.event.ageGroup || '').localeCompare(b.event.ageGroup || '') || a.name.localeCompare(b.name));
+        } else if (sortBy === 'age-desc') {
+          list.sort((a, b) => (Number(b.age) || 0) - (Number(a.age) || 0) || (a.event.ageGroup || '').localeCompare(b.event.ageGroup || '') || a.name.localeCompare(b.name));
+        } else if (sortBy === 'name') {
           list.sort((a, b) => a.name.localeCompare(b.name));
         } else if (sortBy === 'team') {
           list.sort((a, b) => (a.team || '').localeCompare(b.team || '') || a.name.localeCompare(b.name));
@@ -1658,13 +1721,20 @@
 
       function renderHeatList() {
         const container = document.getElementById('heatlist-container');
+        const grpFilter = document.getElementById('heatlist-group-filter').value;
+        const hlSort = document.getElementById('heatlist-sort').value;
         const evFilter = document.getElementById('heatlist-event-filter').value;
         const laneCount = Number(document.getElementById('heatlist-lanes-override').value) || Number(state.meet.lanes) || 8;
         const mode = document.getElementById('heatlist-seeding-mode').value || state.meet.seedingMode;
 
         const eventsToShow = [...state.events]
-          .sort((a, b) => a.num - b.num)
-          .filter(ev => evFilter === 'all' || ev.id === evFilter);
+          .filter(ev => (grpFilter === 'all' || ev.ageGroup === grpFilter) && (evFilter === 'all' || ev.id === evFilter))
+          .sort((a, b) => {
+            if (hlSort === 'group') {
+              return (a.ageGroup || '').localeCompare(b.ageGroup || '') || (a.num - b.num);
+            }
+            return a.num - b.num;
+          });
 
         if (eventsToShow.length === 0) {
           container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400 text-sm">No events found. Add events in "Meet & Events".</div>`;
@@ -2021,6 +2091,20 @@
         renderImportPreviewTable();
       }
 
+      function getPreviewRowGroupLabel(r) {
+        if (r.rawAgeGroup) return r.rawAgeGroup;
+        if (r.matchedEventId) {
+          const ev = state.events.find(e => e.id === r.matchedEventId);
+          if (ev && ev.ageGroup) return ev.ageGroup;
+        }
+        const gk = extractGroupKey(r.rawEvent);
+        if (gk.startsWith('group-i-')) return 'Group I (' + gk.replace('group-i-', '').toUpperCase() + ')';
+        if (gk.startsWith('group-')) return 'Group ' + gk.replace('group-', '').toUpperCase();
+        if (gk.startsWith('u-')) return 'U-' + gk.replace('u-', '');
+        if (gk.startsWith('range-')) return gk.replace('range-', '');
+        return 'Unspecified';
+      }
+
       function renderImportPreviewTable() {
         const tbody = document.getElementById('import-preview-tbody');
         const matchedCount = mappedPreview.filter(r => r.matchedEventId).length;
@@ -2029,21 +2113,59 @@
         document.getElementById('import-matched-badge').textContent = `${matchedCount} Matched`;
         document.getElementById('import-unmatched-badge').textContent = `${unmatchedCount} Unmatched`;
 
+        // Populate group filter dropdown dynamically from Excel preview rows
+        const grpSel = document.getElementById('import-group-filter');
+        const prevGrp = grpSel.value || 'all';
+        const grpLabels = [...new Set(mappedPreview.map(r => getPreviewRowGroupLabel(r)))].sort((a, b) => a.localeCompare(b));
+        grpSel.innerHTML = `<option value="all">All Groups (${grpLabels.length})</option>` +
+          grpLabels.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+        grpSel.value = [...grpSel.options].some(o => o.value === prevGrp) ? prevGrp : 'all';
+
+        const activeGrp = grpSel.value;
+        const sortBy = document.getElementById('import-preview-sort').value || 'original';
+
+        // Keep original index so dropdown edits update the right row in mappedPreview
+        let viewRows = mappedPreview.map((r, origIdx) => ({ r, origIdx, grpLabel: getPreviewRowGroupLabel(r) }));
+        if (activeGrp !== 'all') {
+          viewRows = viewRows.filter(x => x.grpLabel === activeGrp);
+        }
+
+        if (sortBy === 'group') {
+          viewRows.sort((a, b) =>
+            a.grpLabel.localeCompare(b.grpLabel) ||
+            String(a.r.rawEvent || '').localeCompare(String(b.r.rawEvent || '')) ||
+            parseTimeToSeconds(a.r.seedTime) - parseTimeToSeconds(b.r.seedTime)
+          );
+        } else if (sortBy === 'age-asc') {
+          viewRows.sort((a, b) => (Number(a.r.age) || 999) - (Number(b.r.age) || 999) || a.grpLabel.localeCompare(b.grpLabel));
+        } else if (sortBy === 'age-desc') {
+          viewRows.sort((a, b) => (Number(b.r.age) || 0) - (Number(a.r.age) || 0) || a.grpLabel.localeCompare(b.grpLabel));
+        } else if (sortBy === 'name') {
+          viewRows.sort((a, b) => String(a.r.name || '').localeCompare(String(b.r.name || '')));
+        } else if (sortBy === 'team') {
+          viewRows.sort((a, b) => String(a.r.team || '').localeCompare(String(b.r.team || '')) || String(a.r.name || '').localeCompare(String(b.r.name || '')));
+        } else if (sortBy === 'unmatched') {
+          viewRows.sort((a, b) => (a.r.matchedEventId ? 1 : 0) - (b.r.matchedEventId ? 1 : 0) || a.origIdx - b.origIdx);
+        }
+
+        document.getElementById('import-showing-count').textContent = `Showing ${viewRows.length} of ${mappedPreview.length} rows`;
+
         const evOptions = '<option value="">-- Unmatched (skip) --</option>' +
           [...state.events].sort((a, b) => a.num - b.num).map(ev =>
-            `<option value="${ev.id}">#${ev.num} ${escapeHtml(ev.gender)} ${escapeHtml(ev.name)}</option>`
+            `<option value="${ev.id}">#${ev.num} ${escapeHtml(ev.gender)} ${escapeHtml(ev.name)} (${escapeHtml(ev.ageGroup)})</option>`
           ).join('');
 
-        tbody.innerHTML = mappedPreview.map((r, i) => `
+        tbody.innerHTML = viewRows.map(({ r, origIdx, grpLabel }) => `
           <tr class="${r.matchedEventId ? 'bg-white' : 'bg-amber-50/70'}">
             <td class="py-2 px-3 text-slate-400">${r.idx}</td>
             <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(r.name || '(Missing)')}</td>
+            <td class="py-2 px-3"><span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold whitespace-nowrap">${escapeHtml(grpLabel)}</span></td>
             <td class="py-2 px-3 text-slate-600">${escapeHtml(r.team)}</td>
             <td class="py-2 px-3 text-slate-600">${escapeHtml(r.gender)} / ${escapeHtml(r.age || '-')}</td>
             <td class="py-2 px-3 font-mono text-slate-700">${escapeHtml(r.rawEvent || '-')}</td>
             <td class="py-2 px-3 font-mono text-slate-700">${escapeHtml(formatTime(r.seedTime))}</td>
             <td class="py-2 px-3">
-              <select data-preview-idx="${i}" class="w-full min-w-[180px] rounded border ${r.matchedEventId ? 'border-emerald-300 bg-emerald-50/40' : 'border-amber-300 bg-white'} px-2 py-1 text-[11px] outline-none">
+              <select data-preview-idx="${origIdx}" class="w-full min-w-[200px] rounded border ${r.matchedEventId ? 'border-emerald-300 bg-emerald-50/40' : 'border-amber-300 bg-white'} px-2 py-1 text-[11px] outline-none">
                 ${evOptions}
               </select>
             </td>
@@ -2058,7 +2180,7 @@
             const mCnt = mappedPreview.filter(x => x.matchedEventId).length;
             document.getElementById('import-matched-badge').textContent = `${mCnt} Matched`;
             document.getElementById('import-unmatched-badge').textContent = `${mappedPreview.length - mCnt} Unmatched`;
-            sel.className = `w-full min-w-[180px] rounded border ${sel.value ? 'border-emerald-300 bg-emerald-50/40' : 'border-amber-300 bg-white'} px-2 py-1 text-[11px] outline-none`;
+            sel.className = `w-full min-w-[200px] rounded border ${sel.value ? 'border-emerald-300 bg-emerald-50/40' : 'border-amber-300 bg-white'} px-2 py-1 text-[11px] outline-none`;
           });
         });
       }
@@ -2430,6 +2552,8 @@
       });
 
       document.getElementById('import-sheet-select').addEventListener('change', (e) => handleSheetSelection(e.target.value));
+      document.getElementById('import-group-filter').addEventListener('change', renderImportPreviewTable);
+      document.getElementById('import-preview-sort').addEventListener('change', renderImportPreviewTable);
       document.querySelectorAll('.map-select').forEach(sel => sel.addEventListener('change', recomputeImportPreview));
       document.getElementById('btn-download-sample-excel').addEventListener('click', downloadSampleExcelTemplate);
       document.getElementById('btn-load-sample-import').addEventListener('click', loadSampleExcelData);
@@ -2452,6 +2576,72 @@
         document.getElementById('import-mapping-panel').classList.add('hidden');
         parsedRows = [];
         mappedPreview = [];
+      });
+
+      // Direct import: take Event Name, Gender & Group directly from Excel as-is (no manual matching!)
+      document.getElementById('btn-direct-excel-import').addEventListener('click', () => {
+        if (!mappedPreview.length) {
+          toast('Upload an Excel file first.', 'warning');
+          return;
+        }
+        let imported = 0;
+        let createdEvents = 0;
+
+        mappedPreview.forEach(r => {
+          const evText = String(r.rawEvent || '').trim();
+          if (!r.name || !evText) return;
+
+          const genderLabel = r.gender === 'F' ? 'Girls' : 'Boys';
+          const groupLabel = String(r.rawAgeGroup || '').trim() || getPreviewRowGroupLabel(r) || 'Open';
+          const keyName = evText.toLowerCase();
+          const keyGroup = groupLabel.toLowerCase();
+
+          // Reuse exact same Excel event (same name + gender + group) if already created
+          let targetEv = state.events.find(e =>
+            e.name.trim().toLowerCase() === keyName &&
+            e.gender === genderLabel &&
+            (e.ageGroup || '').trim().toLowerCase() === keyGroup
+          );
+
+          if (!targetEv) {
+            const nextNum = state.events.length ? Math.max(...state.events.map(e => Number(e.num))) + 1 : 1;
+            const parsed = parseEventDetails(evText, r.gender, groupLabel);
+            targetEv = {
+              id: uid('ev'),
+              num: nextNum,
+              name: evText, // Keep exact Excel event name as-is!
+              gender: genderLabel,
+              ageGroup: groupLabel,
+              distance: parsed.distance,
+              stroke: parsed.stroke
+            };
+            state.events.push(targetEv);
+            createdEvents++;
+          }
+
+          state.entries.push({
+            id: uid('en'),
+            eventId: targetEv.id,
+            name: r.name,
+            team: r.team || 'Unattached',
+            gender: r.gender,
+            age: r.age,
+            seedTime: r.seedTime || 'NT',
+            checkedIn: false
+          });
+          imported++;
+        });
+
+        if (imported === 0) {
+          toast('No valid rows found (need Swimmer Name & Event column).', 'warning');
+          return;
+        }
+
+        saveState();
+        renderAll();
+        document.getElementById('import-mapping-panel').classList.add('hidden');
+        toast(`Directly imported ${imported} entries across ${createdEvents} new Excel event(s)!`, 'success');
+        switchTab('heatlist');
       });
 
       document.getElementById('btn-confirm-import').addEventListener('click', () => {
@@ -2515,7 +2705,7 @@
       });
 
       // Start List filters & export
-      ['startlist-search', 'startlist-event-filter', 'startlist-team-filter', 'startlist-sort'].forEach(id => {
+      ['startlist-search', 'startlist-group-filter', 'startlist-event-filter', 'startlist-team-filter', 'startlist-sort'].forEach(id => {
         document.getElementById(id).addEventListener('input', renderStartList);
         document.getElementById(id).addEventListener('change', renderStartList);
       });
@@ -2553,7 +2743,7 @@
       });
 
       // Heat List controls & export
-      ['heatlist-event-filter', 'heatlist-lanes-override', 'heatlist-seeding-mode'].forEach(id => {
+      ['heatlist-group-filter', 'heatlist-sort', 'heatlist-event-filter', 'heatlist-lanes-override', 'heatlist-seeding-mode'].forEach(id => {
         document.getElementById(id).addEventListener('change', renderHeatList);
       });
       document.getElementById('btn-reseed').addEventListener('click', () => {
