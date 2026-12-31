@@ -189,7 +189,43 @@
       body.print-2col-mode .print-only { display: none !important; }
       .hs2-grid { column-count: 2 !important; column-gap: 18px !important; }
     }
-    /* Custom scrollbar for wide tables on mobile */
+    /* Printable Merit & Participation Certificates */
+    .cert-sheet {
+      background: #ffffff;
+      border: 8px double #0c4a6e;
+      outline: 2px solid #d97706;
+      outline-offset: -14px;
+      border-radius: 6px;
+      padding: 36px 40px;
+      position: relative;
+      text-align: center;
+      color: #0f172a;
+      max-width: 820px;
+      margin: 0 auto;
+      box-shadow: 0 4px 18px rgba(12, 74, 110, 0.10);
+    }
+    @media print {
+      body.print-certs-mode .print-only { display: none !important; }
+      body.print-certs-mode main { padding: 0 !important; }
+      body.print-certs-mode #certs-preview-container { display: block !important; }
+      body.print-certs-mode .cert-sheet {
+        box-shadow: none !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        min-height: 185mm;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        page-break-after: always;
+        break-after: page;
+        margin: 0 !important;
+      }
+      body.print-certs-mode .cert-sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+        /* Custom scrollbar for wide tables on mobile */
     .table-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
     .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
     .table-scroll::-webkit-scrollbar-track { background: transparent; }
@@ -247,12 +283,56 @@
             Auto Fill
           </button>
         </div>
+
+        <button id="btn-open-public-portal" type="button" class="w-full py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition">
+          <i data-lucide="radio" class="w-4 h-4 text-emerald-600"></i> Live Public Portal (Spectators &amp; Parents — No Login)
+        </button>
       </form>
 
       <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 text-center text-[11px] text-slate-400">
         Owner can create limited-access logins inside the "Users & Access" tab.
       </div>
     </div>
+  </div>
+
+  <!-- ==================== PUBLIC SPECTATOR PORTAL (#live — READ ONLY) ==================== -->
+  <div id="public-portal" class="hidden min-h-screen bg-slate-50 flex flex-col">
+    <header class="bg-gradient-to-r from-ocean-900 to-sky-800 text-white shadow-md sticky top-0 z-30 no-print">
+      <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center shadow-inner shrink-0">
+            <i data-lucide="radio" class="w-5 h-5 text-white"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 id="pub-meet-name" class="text-sm sm:text-base font-extrabold leading-tight truncate max-w-[210px] sm:max-w-md">SwimMeet Pro</h1>
+              <span class="px-1.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-300/40 text-[9px] font-bold uppercase tracking-wider">LIVE</span>
+            </div>
+            <p id="pub-meet-meta" class="text-[11px] text-sky-200/90 truncate max-w-[240px] sm:max-w-md">Read-only Spectator Portal</p>
+          </div>
+        </div>
+        <button id="btn-pub-back-login" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-semibold flex items-center gap-1 transition">
+          <i data-lucide="log-in" class="w-3.5 h-3.5"></i> Official Login
+        </button>
+      </div>
+      <div class="max-w-5xl mx-auto px-4 pb-2 flex items-center gap-1.5 overflow-x-auto">
+        <button data-pub-tab="heats" class="pub-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-ocean-900 transition">Heat Sheets</button>
+        <button data-pub-tab="results" class="pub-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-sky-100 hover:bg-white/10 transition">Live Results</button>
+        <button data-pub-tab="tally" class="pub-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-sky-100 hover:bg-white/10 transition">Medal Tally</button>
+        <div class="ml-auto flex-1 max-w-[200px] min-w-[130px] relative">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-sky-200 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+          <input id="pub-search" type="text" placeholder="Search swimmer..." class="w-full pl-8 pr-2.5 py-1 text-xs rounded-lg bg-white/15 border border-white/25 text-white placeholder-sky-200/70 outline-none focus:bg-white/25" />
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-5xl w-full mx-auto px-4 py-5 flex-1 space-y-4">
+      <div id="pub-content-area" class="space-y-4"></div>
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-[11px] text-slate-400">
+      Read-only Live Portal • Share link with <code>#live</code> for parents &amp; spectators (data shown from this browser/device).
+    </footer>
   </div>
 
   <!-- ==================== APP SHELL (HIDDEN UNTIL LOGIN) ==================== -->
@@ -293,6 +373,9 @@
           </button>
           <button data-tab="standings" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition text-sky-100 hover:bg-ocean-800">
             <i data-lucide="trophy" class="w-4 h-4"></i> Medal Tally
+          </button>
+          <button data-tab="certs" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition text-sky-100 hover:bg-ocean-800">
+            <i data-lucide="file-badge" class="w-4 h-4"></i> Certificates
           </button>
           <button data-tab="generic" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition text-sky-100 hover:bg-ocean-800">
             <i data-lucide="file-output" class="w-4 h-4"></i> Generic Files
@@ -987,6 +1070,59 @@
       </div>
     </section>
 
+    <!-- ==================== TAB: CERTIFICATES GENERATOR ==================== -->
+    <section id="tab-certs" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm no-print space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="file-badge" class="w-5 h-5 text-amber-600"></i> Merit &amp; Participation Certificates
+            </h2>
+            <p class="text-xs text-slate-500">Auto-fills Swimmer Name, Club/State, Event, Group, Rank &amp; Final Time directly from Results. Print or Save as PDF (one certificate per page).</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-print-certs" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="printer" class="w-4 h-4"></i> Print / Save PDF Certificates
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 pt-2 border-t border-slate-100 text-xs">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Group</label>
+            <select id="certs-group-filter" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white outline-none">
+              <option value="all">All Groups</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Event</label>
+            <select id="certs-event-filter" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white outline-none">
+              <option value="all">All Events</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Certificate Type</label>
+            <select id="certs-type-filter" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white outline-none">
+              <option value="winners">Winners Only (1st, 2nd, 3rd)</option>
+              <option value="all-timed">All Timed (+ Participation)</option>
+              <option value="all-entries">All Entered Swimmers</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Left Signature Title</label>
+            <input id="certs-sig-left" type="text" value="Chief Referee" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Right Signature Title</label>
+            <input id="certs-sig-right" type="text" value="Organizing Secretary" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 outline-none" />
+          </div>
+        </div>
+        <div class="text-[11px] font-semibold text-slate-500" id="certs-count-label">0 certificates ready</div>
+      </div>
+
+      <div id="certs-preview-container" class="space-y-6"></div>
+    </section>
+
     <!-- ==================== TAB 5: GENERIC FILES ==================== -->
     <section id="tab-generic" class="hidden space-y-6">
       <!-- Featured Card: Superior Swim Timing (SST Control) -->
@@ -1168,6 +1304,10 @@
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input id="perm-standings" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
                   <span class="font-medium text-slate-800">Medal Tally &amp; Team Points</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input id="perm-certs" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                  <span class="font-medium text-slate-800">Certificates Generator</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input id="perm-generic" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
@@ -1993,6 +2133,12 @@
         hlEv.innerHTML = `<option value="all">All Events (${state.events.length})</option>` + evOpts;
         if (hlPrev && [...hlEv.options].some(o => o.value === hlPrev)) hlEv.value = hlPrev;
 
+        const cEv = document.getElementById('certs-event-filter');
+        if (cEv) {
+          const cPrev = cEv.value;
+          cEv.innerHTML = `<option value="all">All Events (${state.events.length})</option>` + evOpts;
+          if (cPrev && [...cEv.options].some(o => o.value === cPrev)) cEv.value = cPrev;
+        }
         const resEv = document.getElementById('results-event-filter');
         if (resEv) {
           const resPrev = resEv.value;
@@ -2015,6 +2161,12 @@
         const hlGrpPrev = hlGrp.value;
         hlGrp.innerHTML = grpOpts;
         if (hlGrpPrev && [...hlGrp.options].some(o => o.value === hlGrpPrev)) hlGrp.value = hlGrpPrev;
+        const cGrp = document.getElementById('certs-group-filter');
+        if (cGrp) {
+          const cGrpPrev = cGrp.value;
+          cGrp.innerHTML = grpOpts;
+          if (cGrpPrev && [...cGrp.options].some(o => o.value === cGrpPrev)) cGrp.value = cGrpPrev;
+        }
         const stGrp = document.getElementById('standings-group-filter');
         if (stGrp) {
           const stGrpPrev = stGrp.value;
@@ -2859,6 +3011,248 @@
         lucide.createIcons();
       }
 
+      // ==================== CERTIFICATES GENERATOR ====================
+      function renderCertificatesTab() {
+        const container = document.getElementById('certs-preview-container');
+        if (!container) return;
+        const grpFilter = document.getElementById('certs-group-filter') ? document.getElementById('certs-group-filter').value : 'all';
+        const evFilter = document.getElementById('certs-event-filter') ? document.getElementById('certs-event-filter').value : 'all';
+        const typeFilter = document.getElementById('certs-type-filter') ? document.getElementById('certs-type-filter').value : 'winners';
+        const sigLeft = (document.getElementById('certs-sig-left') ? document.getElementById('certs-sig-left').value : 'Chief Referee') || 'Chief Referee';
+        const sigRight = (document.getElementById('certs-sig-right') ? document.getElementById('certs-sig-right').value : 'Organizing Secretary') || 'Organizing Secretary';
+
+        const filteredEvents = [...state.events]
+          .filter(ev => (grpFilter === 'all' || ev.ageGroup === grpFilter) && (evFilter === 'all' || ev.id === evFilter))
+          .sort((a, b) => a.num - b.num);
+
+        const items = [];
+        filteredEvents.forEach(ev => {
+          const ranked = computeEventRankedResults(ev.id);
+          ranked.forEach(r => {
+            if (typeFilter === 'winners' && (r.rank === null || r.rank > 3)) return;
+            if (typeFilter === 'all-timed' && r.rank === null) return;
+            items.push({ ev, r });
+          });
+        });
+
+        const countEl = document.getElementById('certs-count-label');
+        if (countEl) countEl.textContent = `${items.length} certificate${items.length === 1 ? '' : 's'} ready`;
+
+        if (!items.length) {
+          container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400 text-sm">No qualifying swimmers found yet. Enter times in <strong>Results</strong> or switch Certificate Type to "All Entered Swimmers".</div>`;
+          return;
+        }
+
+        const m = state.meet;
+        const previewItems = items; // Render all filtered so print outputs every single one
+        container.innerHTML = previewItems.map(({ ev, r }) => {
+          const isWinner = r.rank !== null && r.rank <= 3;
+          const badge = r.rank === 1
+            ? { label: 'FIRST PLACE — GOLD', bg: 'bg-amber-500 text-white', icon: '🥇' }
+            : r.rank === 2
+              ? { label: 'SECOND PLACE — SILVER', bg: 'bg-slate-400 text-white', icon: '🥈' }
+              : r.rank === 3
+                ? { label: 'THIRD PLACE — BRONZE', bg: 'bg-orange-700 text-white', icon: '🥉' }
+                : { label: 'CERTIFICATE OF PARTICIPATION', bg: 'bg-ocean-700 text-white', icon: '🏊' };
+          const certTitle = isWinner ? 'CERTIFICATE OF MERIT' : 'CERTIFICATE OF PARTICIPATION';
+          const timeText = r.finalTime ? `with a time of <strong>${escapeHtml(r.finalTime)}</strong>` : '';
+
+          return `
+            <div class="cert-sheet">
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-700">${escapeHtml(m.host || 'Aquatic Championship')}</div>
+                <h3 class="text-xl sm:text-2xl font-extrabold text-ocean-900 uppercase tracking-wide mt-1">${escapeHtml(m.name)}</h3>
+                <p class="text-xs text-slate-500 mt-1">${escapeHtml(m.venue || '')} ${m.date ? '• ' + escapeHtml(m.date) : ''} • ${escapeHtml(m.course)}</p>
+
+                <div class="mt-5 mb-2">
+                  <span class="inline-block px-4 py-1 rounded-full text-[11px] font-extrabold tracking-widest uppercase ${badge.bg}">${badge.icon} ${badge.label}</span>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold tracking-widest text-slate-900 mt-2 font-serif">${certTitle}</h2>
+              </div>
+
+              <div class="my-6 space-y-2.5">
+                <p class="text-sm text-slate-600 italic">This is to certify that</p>
+                <div class="text-2xl sm:text-4xl font-extrabold text-ocean-900 border-b-2 border-amber-500 inline-block px-8 pb-1 uppercase">${escapeHtml(r.name)}</div>
+                <p class="text-sm font-semibold text-slate-700">representing <strong>${escapeHtml(r.team || 'Unattached')}</strong></p>
+                <p class="text-sm text-slate-700 leading-relaxed max-w-xl mx-auto">
+                  participated in <strong>Event ${ev.num} — ${escapeHtml(ev.gender)} ${escapeHtml(ev.name)}</strong>
+                  (${escapeHtml(ev.ageGroup)}) ${timeText}${r.rank !== null ? ` and secured <strong>Place ${r.rank}</strong>` : ''}.
+                </p>
+              </div>
+
+              <div class="grid grid-cols-3 gap-6 pt-6 items-end text-xs text-slate-700">
+                <div>
+                  <div class="border-b border-slate-400 h-7"></div>
+                  <div class="mt-1 font-bold uppercase tracking-wider text-[10px]">${escapeHtml(sigLeft)}</div>
+                </div>
+                <div class="text-center">
+                  <div class="text-[10px] text-slate-400 uppercase tracking-widest">Date</div>
+                  <div class="font-bold text-slate-800 mt-0.5">${escapeHtml(m.date || new Date().toISOString().slice(0, 10))}</div>
+                </div>
+                <div>
+                  <div class="border-b border-slate-400 h-7"></div>
+                  <div class="mt-1 font-bold uppercase tracking-wider text-[10px]">${escapeHtml(sigRight)}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // ==================== LIVE PUBLIC SPECTATOR PORTAL (#live) ====================
+      let pubActiveTab = 'heats';
+
+      function openPublicPortal() {
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('public-portal').classList.remove('hidden');
+        document.getElementById('pub-meet-name').textContent = state.meet.name;
+        document.getElementById('pub-meet-meta').textContent = `${state.meet.venue || ''} • ${state.meet.date || ''} • ${state.meet.course}`;
+        renderPublicPortal();
+        lucide.createIcons();
+      }
+
+      function closePublicPortal() {
+        document.getElementById('public-portal').classList.add('hidden');
+        if (location.hash === '#live') {
+          history.replaceState(null, '', location.pathname + location.search);
+        }
+        if (location.hash === '#live') {
+        openPublicPortal();
+      } else {
+        applySessionUI(getCurrentUser());
+      }
+      }
+
+      function renderPublicPortal() {
+        const area = document.getElementById('pub-content-area');
+        if (!area) return;
+        const q = (document.getElementById('pub-search').value || '').trim().toLowerCase();
+        const laneCount = Number(state.meet.lanes) || 8;
+        const mode = state.meet.seedingMode || 'center-out';
+
+        document.querySelectorAll('.pub-tab-btn').forEach(btn => {
+          const isAct = btn.dataset.pubTab === pubActiveTab;
+          btn.className = isAct
+            ? 'pub-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-ocean-900 transition'
+            : 'pub-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-sky-100 hover:bg-white/10 transition';
+        });
+
+        if (pubActiveTab === 'heats') {
+          const blocks = [...state.events].sort((a, b) => a.num - b.num).map(ev => {
+            let heats = seedEvent(ev.id, laneCount, mode);
+            if (q) {
+              heats = heats.map(h => ({
+                ...h,
+                lanes: h.lanes.filter(sw =>
+                  String(sw.name || '').toLowerCase().includes(q) ||
+                  String(sw.team || '').toLowerCase().includes(q) ||
+                  String(ev.name || '').toLowerCase().includes(q)
+                )
+              })).filter(h => h.lanes.length > 0);
+            }
+            if (!heats.length) return '';
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-4 py-2.5 bg-ocean-900 text-white flex justify-between items-center">
+                  <div>
+                    <div class="text-xs sm:text-sm font-bold">Event ${ev.num} — ${escapeHtml(ev.gender)} ${escapeHtml(ev.name)}</div>
+                    <div class="text-[10px] text-sky-200">${escapeHtml(ev.ageGroup)}</div>
+                  </div>
+                  <span class="text-[10px] font-bold bg-white/15 px-2 py-0.5 rounded-full">${heats.length} Heat${heats.length > 1 ? 's' : ''}</span>
+                </div>
+                <div class="divide-y divide-slate-200">
+                  ${heats.map(h => `
+                    <div class="p-3">
+                      <div class="text-[11px] font-extrabold text-slate-700 mb-1.5 uppercase">Heat ${h.heatNum}</div>
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        ${h.lanes.map(sw => `
+                          <div class="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
+                            <div class="flex items-center gap-2 min-w-0">
+                              <span class="w-5 h-5 rounded-full bg-ocean-100 text-ocean-800 text-[10px] font-extrabold flex items-center justify-center shrink-0">${sw.lane}</span>
+                              <div class="truncate">
+                                <span class="font-bold text-slate-900">${escapeHtml(sw.name)}</span>
+                                <span class="text-[10px] text-slate-500 ml-1">${escapeHtml(sw.team || '')}</span>
+                              </div>
+                            </div>
+                            <span class="font-mono font-bold text-slate-700 text-[11px] ml-2 shrink-0">${escapeHtml(formatTime(sw.seedTime))}</span>
+                          </div>
+                        `).join('')}
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>`;
+          }).filter(Boolean).join('');
+          area.innerHTML = blocks || `<div class="bg-white rounded-2xl p-8 text-center text-slate-400 text-sm">No matching heats found.</div>`;
+        } else if (pubActiveTab === 'results') {
+          const blocks = [...state.events].sort((a, b) => a.num - b.num).map(ev => {
+            let rows = computeEventRankedResults(ev.id).filter(r => r.rank !== null || r.status !== 'OK');
+            if (q) {
+              rows = rows.filter(r =>
+                String(r.name || '').toLowerCase().includes(q) ||
+                String(r.team || '').toLowerCase().includes(q)
+              );
+            }
+            if (!rows.length) return '';
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-4 py-2.5 bg-slate-800 text-white">
+                  <div class="text-xs sm:text-sm font-bold">Event ${ev.num} — ${escapeHtml(ev.gender)} ${escapeHtml(ev.name)}</div>
+                  <div class="text-[10px] text-slate-300">${escapeHtml(ev.ageGroup)}</div>
+                </div>
+                <table class="w-full text-left text-xs">
+                  <tbody class="divide-y divide-slate-100">
+                    ${rows.map(r => {
+                      const medal = r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : '';
+                      return `
+                        <tr>
+                          <td class="py-2 px-3 w-14 text-center font-extrabold">${r.rank !== null ? `${medal} ${r.rank}` : escapeHtml(r.status)}</td>
+                          <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(r.name)}<div class="text-[10px] font-normal text-slate-500">${escapeHtml(r.team || '')}</div></td>
+                          <td class="py-2 px-3 text-right font-mono font-extrabold text-ocean-900">${escapeHtml(r.finalTime || r.status)}</td>
+                        </tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>`;
+          }).filter(Boolean).join('');
+          area.innerHTML = blocks || `<div class="bg-white rounded-2xl p-8 text-center text-slate-400 text-sm">Official results will appear here once races are timed.</div>`;
+        } else {
+          const { teams, swimmers } = computeStandingsData();
+          const teamHtml = teams.length ? teams.map((t, i) => `
+            <tr class="${i === 0 ? 'bg-amber-50/70' : ''}">
+              <td class="py-2.5 px-3 text-center font-extrabold">${i + 1}</td>
+              <td class="py-2.5 px-3 font-bold text-slate-900">${escapeHtml(t.team)}</td>
+              <td class="py-2.5 px-2 text-center font-bold">${t.gold}</td>
+              <td class="py-2.5 px-2 text-center font-bold">${t.silver}</td>
+              <td class="py-2.5 px-2 text-center font-bold">${t.bronze}</td>
+              <td class="py-2.5 px-3 text-right font-extrabold text-ocean-900">${t.points}</td>
+            </tr>`).join('') : `<tr><td colspan="6" class="py-8 text-center text-slate-400">No medal tally yet.</td></tr>`;
+
+          const topSw = swimmers.slice(0, 10).map((sw, i) => `
+            <tr>
+              <td class="py-2 px-3 text-center font-bold">${i + 1}</td>
+              <td class="py-2 px-3 font-bold">${escapeHtml(sw.name)} <span class="text-[10px] font-normal text-slate-500">(${escapeHtml(sw.team)})</span></td>
+              <td class="py-2 px-3 text-right font-extrabold text-ocean-900">${sw.points} pts</td>
+            </tr>`).join('') || `<tr><td colspan="3" class="py-6 text-center text-slate-400">No individual champions yet.</td></tr>`;
+
+          area.innerHTML = `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-4 py-2.5 bg-amber-600 text-white text-sm font-bold">Team Points &amp; Medal Tally</div>
+              <table class="w-full text-left text-xs">
+                <thead><tr class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b"><th class="py-2 px-3 text-center">#</th><th class="py-2 px-3">Team / State</th><th class="py-2 px-2 text-center">🥇</th><th class="py-2 px-2 text-center">🥈</th><th class="py-2 px-2 text-center">🥉</th><th class="py-2 px-3 text-right">Pts</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">${teamHtml}</tbody>
+              </table>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-4 py-2.5 bg-ocean-900 text-white text-sm font-bold">Top Individual Swimmers</div>
+              <table class="w-full text-left text-xs">
+                <tbody class="divide-y divide-slate-100">${topSw}</tbody>
+              </table>
+            </div>`;
+        }
+      }
+
       // ==================== GENERIC FILE GENERATION ====================
       function buildGenericTextExchange() {
         const m = state.meet;
@@ -3293,7 +3687,7 @@
       }
 
       // ==================== TAB & EVENT HANDLERS ====================
-      const ALL_TABS = ['setup', 'import', 'startlist', 'heatlist', 'results', 'standings', 'generic', 'users'];
+      const ALL_TABS = ['setup', 'import', 'startlist', 'heatlist', 'results', 'standings', 'certs', 'generic', 'users'];
 
       function canAccessTab(user, tab) {
         if (!user) return false;
@@ -3333,6 +3727,8 @@
         } else if (tab === 'standings') {
           document.getElementById('print-doc-type').textContent = 'MEDAL TALLY & STANDINGS';
           renderStandingsTab();
+        } else if (tab === 'certs') {
+          renderCertificatesTab();
         } else if (tab === 'generic') {
           renderGenericPreview('txt');
         } else if (tab === 'users') {
@@ -3352,6 +3748,7 @@
         renderHeatList();
         renderResultsTab();
         renderStandingsTab();
+        renderCertificatesTab();
         if (activeTab === 'generic') renderGenericPreview('txt');
       }
 
@@ -4199,6 +4596,31 @@
         window.print();
       });
 
+      // Certificates controls
+      ['certs-group-filter', 'certs-event-filter', 'certs-type-filter', 'certs-sig-left', 'certs-sig-right'].forEach(id => {
+        document.getElementById(id).addEventListener('change', renderCertificatesTab);
+        document.getElementById(id).addEventListener('input', renderCertificatesTab);
+      });
+      document.getElementById('btn-print-certs').addEventListener('click', () => {
+        renderCertificatesTab();
+        document.body.classList.add('print-certs-mode');
+        setTimeout(() => {
+          window.print();
+          document.body.classList.remove('print-certs-mode');
+        }, 120);
+      });
+
+      // Public Spectator Portal listeners
+      document.getElementById('btn-open-public-portal').addEventListener('click', openPublicPortal);
+      document.getElementById('btn-pub-back-login').addEventListener('click', closePublicPortal);
+      document.querySelectorAll('.pub-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pubActiveTab = btn.dataset.pubTab;
+          renderPublicPortal();
+        });
+      });
+      document.getElementById('pub-search').addEventListener('input', renderPublicPortal);
+
       // Generic files tab actions
       document.getElementById('btn-export-sst-sch').addEventListener('click', () => {
         if (!state.events.length) {
@@ -4310,7 +4732,7 @@
           role: 'Owner (Full Access)',
           isOwner: true,
           active: true,
-          permissions: { setup: true, import: true, startlist: true, heatlist: true, results: true, standings: true, generic: true }
+          permissions: { setup: true, import: true, startlist: true, heatlist: true, results: true, standings: true, certs: true, generic: true }
         };
       }
 
@@ -4357,11 +4779,11 @@
 
       function applyRolePreset(role) {
         const map = {
-          'Volunteer (Check-In)': { setup: false, import: false, startlist: true, heatlist: true, results: false, standings: false, generic: false },
-          'Marshal / Heat Desk': { setup: false, import: false, startlist: true, heatlist: true, results: false, standings: false, generic: false },
-          'Entry Operator': { setup: false, import: true, startlist: true, heatlist: false, results: false, standings: false, generic: false },
-          'Referee': { setup: true, import: false, startlist: true, heatlist: true, results: true, standings: true, generic: true },
-          'Club Coach': { setup: false, import: true, startlist: true, heatlist: true, results: true, standings: true, generic: false }
+          'Volunteer (Check-In)': { setup: false, import: false, startlist: true, heatlist: true, results: false, standings: false, certs: false, generic: false },
+          'Marshal / Heat Desk': { setup: false, import: false, startlist: true, heatlist: true, results: false, standings: false, certs: false, generic: false },
+          'Entry Operator': { setup: false, import: true, startlist: true, heatlist: false, results: false, standings: false, certs: false, generic: false },
+          'Referee': { setup: true, import: false, startlist: true, heatlist: true, results: true, standings: true, certs: true, generic: true },
+          'Club Coach': { setup: false, import: true, startlist: true, heatlist: true, results: true, standings: true, certs: true, generic: false }
         };
         const p = map[role];
         if (!p) return;
@@ -4371,6 +4793,7 @@
         document.getElementById('perm-heatlist').checked = p.heatlist;
         document.getElementById('perm-results').checked = Boolean(p.results);
         document.getElementById('perm-standings').checked = Boolean(p.standings);
+        document.getElementById('perm-certs').checked = Boolean(p.certs);
         document.getElementById('perm-generic').checked = p.generic;
       }
 
@@ -4378,7 +4801,7 @@
         if (u.isOwner) {
           return '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Full Access (Owner)</span>';
         }
-        const labels = { setup: 'Setup', import: 'Excel', startlist: 'Start List', heatlist: 'Heat List', results: 'Results', standings: 'Medal Tally', generic: 'Generic Files' };
+        const labels = { setup: 'Setup', import: 'Excel', startlist: 'Start List', heatlist: 'Heat List', results: 'Results', standings: 'Medal Tally', certs: 'Certificates', generic: 'Generic Files' };
         const items = Object.keys(labels).filter(k => u.permissions && u.permissions[k]);
         if (!items.length) return '<span class="text-slate-400 italic">No tabs allowed</span>';
         return items.map(k => `<span class="inline-block mr-1 mb-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-semibold">${labels[k]}</span>`).join('');
@@ -4557,6 +4980,7 @@ Password: ${u.password}`;
           heatlist: document.getElementById('perm-heatlist').checked,
           results: document.getElementById('perm-results').checked,
           standings: document.getElementById('perm-standings').checked,
+          certs: document.getElementById('perm-certs').checked,
           generic: document.getElementById('perm-generic').checked
         };
 
