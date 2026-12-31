@@ -1849,10 +1849,10 @@
                   <td class="py-2 px-3 text-right font-mono font-semibold">
                     ${isNT ? '<span class="badge-nt px-1.5 py-0.5 rounded text-[10px] font-bold">NT</span>' : escapeHtml(formatTime(sw.seedTime))}
                   </td>
-                  <td class="py-2 px-3 text-right font-mono text-slate-300 border-l border-dashed border-slate-200 w-24">__:__.__</td>
+                  <td class="py-2 px-3 text-right font-mono border-l border-dashed border-slate-200 w-28">${isRefereePrintMode ? '&nbsp;' : '<span class="text-slate-300">__:__.__</span>'}</td>
                   ${isRefereePrintMode ? `
-                    <td class="py-2 px-2 text-center border-l border-dashed border-slate-200 w-16 text-slate-300">____</td>
-                    <td class="py-2 px-2 text-center border-l border-dashed border-slate-200 w-20 text-slate-300">[ DQ ]</td>
+                    <td class="py-2 px-2 text-center border-l border-dashed border-slate-200 w-16">&nbsp;</td>
+                    <td class="py-2 px-2 text-center border-l border-dashed border-slate-200 w-20">&nbsp;</td>
                   ` : ''}
                   <td class="py-2 px-3 text-right no-print w-24">
                     <button
