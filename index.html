@@ -258,8 +258,8 @@
       <form id="form-login" class="px-6 py-5 space-y-4">
         <div id="login-error" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
         <div>
-          <label for="login-email" class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
-          <input id="login-email" type="email" required placeholder="admin@swimmeet.com" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500" />
+          <label for="login-email" class="block text-xs font-semibold text-slate-700 mb-1">Login ID / Email</label>
+          <input id="login-email" type="text" required placeholder="Enter your Login ID or Email" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500" />
         </div>
         <div>
           <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
@@ -273,17 +273,6 @@
         <button type="submit" class="w-full py-2.5 bg-ocean-600 hover:bg-ocean-700 text-white text-sm font-bold rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
           <i data-lucide="log-in" class="w-4 h-4"></i> Sign In
         </button>
-
-        <!-- Demo credentials helper -->
-        <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 flex items-center justify-between gap-2">
-          <div class="text-[11px] text-sky-900">
-            <div class="font-bold">Owner Login (Default)</div>
-            <div class="font-mono text-sky-700">admin@swimmeet.com / admin123</div>
-          </div>
-          <button id="btn-fill-demo" type="button" class="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold rounded-lg whitespace-nowrap transition">
-            Auto Fill
-          </button>
-        </div>
 
         <button id="btn-open-public-portal" type="button" class="w-full py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition">
           <i data-lucide="radio" class="w-4 h-4 text-emerald-600"></i> Live Public Portal (Spectators &amp; Parents — No Login)
@@ -1354,16 +1343,26 @@
             </div>
           </div>
 
-          <!-- Owner Password Update -->
+          <!-- Owner Login ID & Password Update -->
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 mb-3">
-              <i data-lucide="lock" class="w-4 h-4 text-amber-600"></i> Change Owner Password
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 mb-1">
+              <i data-lucide="lock" class="w-4 h-4 text-amber-600"></i> Change Owner Login ID &amp; Password
             </h3>
-            <div class="flex flex-col sm:flex-row gap-3">
-              <input id="owner-new-pw" type="password" placeholder="Enter new Owner password (min 6 chars)" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-sky-500" />
-              <button id="btn-update-owner-pw" type="button" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap transition">
-                Update Password
-              </button>
+            <p class="text-[11px] text-slate-500 mb-3">Update your Owner Login ID / Email and/or password (leave password blank to keep current password).</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label for="owner-new-email" class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Owner Login ID / Email</label>
+                <input id="owner-new-email" type="text" placeholder="e.g. director@swimmeet.com" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
+              <div>
+                <label for="owner-new-pw" class="block text-[10px] font-bold text-slate-600 uppercase mb-1">New Password (Optional)</label>
+                <input id="owner-new-pw" type="password" placeholder="Min 6 chars (blank = keep)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
+              <div class="flex items-end">
+                <button id="btn-update-owner-pw" type="button" class="w-full px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap transition">
+                  Update Owner Credentials
+                </button>
+              </div>
             </div>
           </div>
 
@@ -4982,12 +4981,6 @@ Password: ${u.password}`;
         input.type = input.type === 'password' ? 'text' : 'password';
       });
 
-      document.getElementById('btn-fill-demo').addEventListener('click', () => {
-        document.getElementById('login-email').value = 'admin@swimmeet.com';
-        document.getElementById('login-password').value = 'admin123';
-        document.getElementById('login-error').classList.add('hidden');
-      });
-
       document.getElementById('form-login').addEventListener('submit', (e) => {
         e.preventDefault();
         const email = document.getElementById('login-email').value.trim().toLowerCase();
@@ -5107,20 +5100,45 @@ Password: ${u.password}`;
         e.target.value = '';
       });
 
+      function populateOwnerCredsForm() {
+        const el = document.getElementById('owner-new-email');
+        if (!el) return;
+        const users = loadUsers();
+        const owner = users.find(u => u.isOwner);
+        if (owner) el.value = owner.email || '';
+      }
+      populateOwnerCredsForm();
+
       document.getElementById('btn-update-owner-pw').addEventListener('click', () => {
-        const newPw = document.getElementById('owner-new-pw').value.trim();
-        if (newPw.length < 6) {
+        const newEmail = (document.getElementById('owner-new-email').value || '').trim().toLowerCase();
+        const newPw = (document.getElementById('owner-new-pw').value || '').trim();
+        if (!newEmail) {
+          toast('Owner Login ID / Email cannot be empty.', 'warning');
+          return;
+        }
+        if (newPw && newPw.length < 6) {
           toast('Password must be at least 6 characters.', 'warning');
           return;
         }
         const users = loadUsers();
         const owner = users.find(u => u.isOwner);
-        if (owner) {
-          owner.password = newPw;
-          saveUsers(users);
-          document.getElementById('owner-new-pw').value = '';
-          toast('Owner password updated!', 'success');
+        if (!owner) return;
+        const conflict = users.find(u => !u.isOwner && (u.email || '').toLowerCase() === newEmail);
+        if (conflict) {
+          toast('That Login ID / Email is already used by another account.', 'error');
+          return;
         }
+        owner.email = newEmail;
+        if (newPw) owner.password = newPw;
+        saveUsers(users);
+        const cur = getCurrentUser();
+        if (cur && cur.isOwner) {
+          setCurrentUser(owner);
+          applySessionUI(owner);
+        }
+        document.getElementById('owner-new-pw').value = '';
+        if (typeof renderUsersTable === 'function') renderUsersTable();
+        toast(newPw ? 'Owner Login ID & Password updated!' : 'Owner Login ID updated!', 'success');
       });
 
       document.getElementById('btn-logout').addEventListener('click', () => {
