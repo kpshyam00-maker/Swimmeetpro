@@ -1348,15 +1348,15 @@
             <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 mb-1">
               <i data-lucide="lock" class="w-4 h-4 text-amber-600"></i> Change Owner Login ID &amp; Password
             </h3>
-            <p class="text-[11px] text-slate-500 mb-3">Update your Owner Login ID / Email and/or password (leave password blank to keep current password).</p>
+            <p class="text-[11px] text-slate-500 mb-3">Update your Owner Login ID / Email and password. Both fields are required (password min 6 chars).</p>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label for="owner-new-email" class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Owner Login ID / Email</label>
                 <input id="owner-new-email" type="text" placeholder="e.g. director@swimmeet.com" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-sky-500" />
               </div>
               <div>
-                <label for="owner-new-pw" class="block text-[10px] font-bold text-slate-600 uppercase mb-1">New Password (Optional)</label>
-                <input id="owner-new-pw" type="password" placeholder="Min 6 chars (blank = keep)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-sky-500" />
+                <label for="owner-new-pw" class="block text-[10px] font-bold text-slate-600 uppercase mb-1">New Password <span class="text-rose-500">*</span></label>
+                <input id="owner-new-pw" type="password" required minlength="6" placeholder="Enter new password (min 6 chars)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-sky-500" />
               </div>
               <div class="flex items-end">
                 <button id="btn-update-owner-pw" type="button" class="w-full px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap transition">
@@ -5116,8 +5116,9 @@ Password: ${u.password}`;
           toast('Owner Login ID / Email cannot be empty.', 'warning');
           return;
         }
-        if (newPw && newPw.length < 6) {
-          toast('Password must be at least 6 characters.', 'warning');
+        if (!newPw || newPw.length < 6) {
+          toast('New password is required (minimum 6 characters).', 'warning');
+          document.getElementById('owner-new-pw').focus();
           return;
         }
         const users = loadUsers();
@@ -5129,7 +5130,7 @@ Password: ${u.password}`;
           return;
         }
         owner.email = newEmail;
-        if (newPw) owner.password = newPw;
+        owner.password = newPw;
         saveUsers(users);
         const cur = getCurrentUser();
         if (cur && cur.isOwner) {
@@ -5138,7 +5139,7 @@ Password: ${u.password}`;
         }
         document.getElementById('owner-new-pw').value = '';
         if (typeof renderUsersTable === 'function') renderUsersTable();
-        toast(newPw ? 'Owner Login ID & Password updated!' : 'Owner Login ID updated!', 'success');
+        toast('Owner Login ID & Password updated!', 'success');
       });
 
       document.getElementById('btn-logout').addEventListener('click', () => {
