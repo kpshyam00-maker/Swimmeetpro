@@ -4810,6 +4810,9 @@
 
       function saveUsers(users) {
         try { localStorage.setItem(USERS_KEY, JSON.stringify(users)); } catch (e) {}
+        if (typeof scheduleUsersCloudPush === 'function' && !window.__isApplyingCloudUsers) {
+          scheduleUsersCloudPush();
+        }
       }
 
       function getCurrentUser() {
@@ -5164,8 +5167,11 @@ Password: ${u.password}`;
       let supaClient = null;
       let supaChannel = null;
       let cloudPushTimer = null;
+      let usersPushTimer = null;
       let lastCloudHash = '';
+      let lastUsersHash = '';
       window.__isApplyingCloudState = false;
+      window.__isApplyingCloudUsers = false;
 
       function loadCloudCfg() {
         try {
@@ -5260,6 +5266,72 @@ Password: ${u.password}`;
         }
       }
 
+      function applyRemoteUsersData(remotePayload) {
+        if (!remotePayload || !Array.isArray(remotePayload.users) || remotePayload.users.length === 0) {
+          return false;
+        }
+        const incomingHash = JSON.stringify(remotePayload.users);
+        if (incomingHash === lastUsersHash) return false;
+        lastUsersHash = incomingHash;
+        window.__isApplyingCloudUsers = true;
+        try {
+          localStorage.setItem(USERS_KEY, incomingHash);
+          if (typeof populateOwnerCredsForm === 'function') populateOwnerCredsForm();
+          if (typeof renderUsersTable === 'function') renderUsersTable();
+          return true;
+        } finally {
+          window.__isApplyingCloudUsers = false;
+        }
+      }
+
+      async function pushUsersToCloud(manual = false) {
+        const cfg = loadCloudCfg();
+        if (!supaClient || !cfg.url || !cfg.key) return;
+        if (!manual && !cfg.autoSync) return;
+        const users = loadUsers();
+        const payloadStr = JSON.stringify(users);
+        if (!manual && payloadStr === lastUsersHash) return;
+        try {
+          const { error } = await supaClient
+            .from('meet_sync')
+            .upsert({
+              id: cfg.roomId + '__users',
+              meet_data: { users },
+              updated_at: new Date().toISOString()
+            }, { onConflict: 'id' });
+          if (error) throw error;
+          lastUsersHash = payloadStr;
+        } catch (err) {
+          console.error('Supabase users push error:', err);
+        }
+      }
+
+      function scheduleUsersCloudPush() {
+        const cfg = loadCloudCfg();
+        if (!cfg.autoSync || !supaClient) return;
+        clearTimeout(usersPushTimer);
+        usersPushTimer = setTimeout(() => pushUsersToCloud(false), 350);
+      }
+
+      async function pullUsersFromCloud() {
+        const cfg = loadCloudCfg();
+        if (!supaClient) return false;
+        try {
+          const { data, error } = await supaClient
+            .from('meet_sync')
+            .select('meet_data, updated_at')
+            .eq('id', cfg.roomId + '__users')
+            .maybeSingle();
+          if (error) throw error;
+          if (data && data.meet_data) {
+            return applyRemoteUsersData(data.meet_data);
+          }
+        } catch (err) {
+          console.error('Supabase users pull error:', err);
+        }
+        return false;
+      }
+
       async function pushStateToCloud(manual = false) {
         const cfg = loadCloudCfg();
         if (!supaClient || !cfg.url || !cfg.key) return;
@@ -5282,7 +5354,10 @@ Password: ${u.password}`;
           if (error) throw error;
           lastCloudHash = payloadStr;
           updateCloudUI('live', 'Live Cloud', fmtNowTime());
-          if (manual) toast('Local data pushed to Supabase Cloud!', 'success');
+          if (manual) {
+            await pushUsersToCloud(true);
+            toast('Meet data + User Accounts pushed to Supabase Cloud!', 'success');
+          }
         } catch (err) {
           console.error('Supabase push error:', err);
           updateCloudUI('offline', 'Sync Error');
@@ -5301,6 +5376,7 @@ Password: ${u.password}`;
         const cfg = loadCloudCfg();
         if (!supaClient) return;
         try {
+          await pullUsersFromCloud();
           const { data, error } = await supaClient
             .from('meet_sync')
             .select('meet_data, updated_at')
@@ -5349,6 +5425,15 @@ Password: ${u.password}`;
               (payload) => {
                 if (payload && payload.new && payload.new.meet_data) {
                   applyRemoteMeetData(payload.new.meet_data, true);
+                }
+              }
+            )
+            .on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table: 'meet_sync', filter: `id=eq.${cfg.roomId}__users` },
+              (payload) => {
+                if (payload && payload.new && payload.new.meet_data) {
+                  applyRemoteUsersData(payload.new.meet_data);
                 }
               }
             )
