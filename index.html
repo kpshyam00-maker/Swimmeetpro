@@ -165,6 +165,9 @@
           <button data-tab="heatlist" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition text-sky-100 hover:bg-ocean-800">
             <i data-lucide="layout-grid" class="w-4 h-4"></i> Heat List
           </button>
+          <button data-tab="results" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition text-sky-100 hover:bg-ocean-800">
+            <i data-lucide="award" class="w-4 h-4"></i> Results
+          </button>
           <button data-tab="generic" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition text-sky-100 hover:bg-ocean-800">
             <i data-lucide="file-output" class="w-4 h-4"></i> Generic Files
           </button>
@@ -653,6 +656,75 @@
       <div id="heatlist-container" class="space-y-6"></div>
     </section>
 
+    <!-- ==================== TAB: RESULTS & DIRECT SST SYNC ==================== -->
+    <section id="tab-results" class="hidden space-y-5">
+      <!-- Direct SST Live Sync Card -->
+      <div class="bg-gradient-to-r from-ocean-900 to-emerald-800 text-white rounded-2xl p-5 shadow-md border border-emerald-700/40 no-print">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="sst-sync-status" class="px-2.5 py-0.5 rounded-full bg-white/15 text-emerald-100 border border-white/25 text-[10px] font-bold uppercase tracking-wider">Not Connected</span>
+              <h3 class="text-base font-extrabold tracking-tight flex items-center gap-1.5">
+                <i data-lucide="radio" class="w-4 h-4 text-emerald-300"></i> Direct SST Results Sync (GNET)
+              </h3>
+            </div>
+            <p class="text-xs text-sky-100/90 max-w-2xl">
+              Connect your <strong>SST shared meet folder</strong> (Chrome/Edge desktop) to auto-pull <code>.gen</code> / <code>.res</code> / <code>.csv</code> race times directly into Results, or upload SST result files manually from any device.
+            </p>
+            <p id="sst-sync-meta" class="text-[11px] text-emerald-200/90 font-mono hidden"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="btn-sst-connect-folder" class="px-3.5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-xl shadow flex items-center gap-1.5 transition">
+              <i data-lucide="folder-open" class="w-4 h-4"></i> Connect SST Folder
+            </button>
+            <button id="btn-sst-sync-now" class="px-3.5 py-2.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold rounded-xl shadow flex items-center gap-1.5 transition">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i> Sync Now
+            </button>
+            <label class="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/25 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition cursor-pointer">
+              <input id="toggle-sst-autosync" type="checkbox" class="rounded border-white/40 text-emerald-500 focus:ring-emerald-400" />
+              Auto-Sync (5s)
+            </label>
+            <label class="px-3.5 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/30 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition cursor-pointer">
+              <i data-lucide="upload" class="w-4 h-4"></i> Upload SST File
+              <input id="input-sst-result-files" type="file" accept=".gen,.res,.csv,.txt,.lst" multiple class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results Controls Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm no-print">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="results-group-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
+              <option value="all">All Groups</option>
+            </select>
+            <select id="results-event-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
+              <option value="all">All Events</option>
+            </select>
+            <div class="relative min-w-[180px]">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+              <input id="results-search" type="text" placeholder="Search swimmer or club..." class="w-full pl-8 pr-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-export-results-xlsx" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Export Results (.xlsx)
+            </button>
+            <button id="btn-export-results-csv" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV
+            </button>
+            <button id="btn-print-results" class="px-3.5 py-2 bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Official Results
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ranked Results Container -->
+      <div id="results-container" class="space-y-6"></div>
+    </section>
+
     <!-- ==================== TAB 5: GENERIC FILES ==================== -->
     <section id="tab-generic" class="hidden space-y-6">
       <!-- Featured Card: Superior Swim Timing (SST Control) -->
@@ -826,6 +898,10 @@
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input id="perm-heatlist" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
                   <span class="font-medium text-slate-800">Heat List (View / Print)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input id="perm-results" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                  <span class="font-medium text-slate-800">Results &amp; SST Live Sync</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input id="perm-generic" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
@@ -1651,6 +1727,13 @@
         hlEv.innerHTML = `<option value="all">All Events (${state.events.length})</option>` + evOpts;
         if (hlPrev && [...hlEv.options].some(o => o.value === hlPrev)) hlEv.value = hlPrev;
 
+        const resEv = document.getElementById('results-event-filter');
+        if (resEv) {
+          const resPrev = resEv.value;
+          resEv.innerHTML = `<option value="all">All Events (${state.events.length})</option>` + evOpts;
+          if (resPrev && [...resEv.options].some(o => o.value === resPrev)) resEv.value = resPrev;
+        }
+
         const enEv = document.getElementById('en-event');
         enEv.innerHTML = evOpts;
 
@@ -1666,6 +1749,12 @@
         const hlGrpPrev = hlGrp.value;
         hlGrp.innerHTML = grpOpts;
         if (hlGrpPrev && [...hlGrp.options].some(o => o.value === hlGrpPrev)) hlGrp.value = hlGrpPrev;
+        const resGrp = document.getElementById('results-group-filter');
+        if (resGrp) {
+          const resGrpPrev = resGrp.value;
+          resGrp.innerHTML = grpOpts;
+          if (resGrpPrev && [...resGrp.options].some(o => o.value === resGrpPrev)) resGrp.value = resGrpPrev;
+        }
         const evGrp = document.getElementById('events-group-filter');
         if (evGrp) {
           const evGrpPrev = evGrp.value;
@@ -1987,6 +2076,353 @@
           });
         });
         lucide.createIcons();
+      }
+
+      // ==================== RESULTS & DIRECT SST SYNC ENGINE ====================
+      let sstDirHandle = null;
+      let sstAutoSyncTimer = null;
+      let sstSyncCount = 0;
+
+      function ensureResultsStore() {
+        if (!state.results || typeof state.results !== 'object') {
+          state.results = {};
+        }
+        return state.results;
+      }
+
+      function computeEventRankedResults(eventId) {
+        const laneCount = Number(state.meet.lanes) || 8;
+        const mode = state.meet.seedingMode || 'center-out';
+        const resStore = ensureResultsStore();
+        const heats = seedEvent(eventId, laneCount, mode);
+        const rows = [];
+        heats.forEach(h => {
+          h.lanes.forEach(sw => {
+            const rec = resStore[sw.id] || { finalTime: '', status: 'OK', note: '' };
+            const secs = (rec.status === 'OK' || !rec.status) ? parseTimeToSeconds(rec.finalTime) : Infinity;
+            rows.push({
+              ...sw,
+              heat: h.heatNum,
+              finalTime: rec.finalTime || '',
+              status: rec.status || 'OK',
+              note: rec.note || '',
+              finalSecs: secs,
+              rank: null
+            });
+          });
+        });
+
+        // Compute official ranks (fastest OK time = 1st, tie-aware)
+        const rankable = rows
+          .filter(r => r.status === 'OK' && Number.isFinite(r.finalSecs))
+          .sort((a, b) => a.finalSecs - b.finalSecs);
+
+        let lastSecs = null;
+        let lastRank = 0;
+        rankable.forEach((r, idx) => {
+          if (lastSecs !== null && Math.abs(r.finalSecs - lastSecs) < 0.0005) {
+            r.rank = lastRank;
+          } else {
+            r.rank = idx + 1;
+            lastRank = r.rank;
+            lastSecs = r.finalSecs;
+          }
+        });
+
+        // Sort display: Ranked first (1, 2, 3...), then un-timed OK, then DQ/DNS/DNF
+        const statusOrder = { OK: 1, EXH: 2, DNF: 3, DNS: 4, DQ: 5 };
+        rows.sort((a, b) => {
+          if (a.rank !== null && b.rank !== null) return a.rank - b.rank || a.heat - b.heat || a.lane - b.lane;
+          if (a.rank !== null) return -1;
+          if (b.rank !== null) return 1;
+          const sa = statusOrder[a.status] || 9;
+          const sb = statusOrder[b.status] || 9;
+          if (sa !== sb) return sa - sb;
+          return a.heat - b.heat || a.lane - b.lane;
+        });
+
+        return rows;
+      }
+
+      function renderResultsTab() {
+        const container = document.getElementById('results-container');
+        if (!container) return;
+        const grpFilter = document.getElementById('results-group-filter') ? document.getElementById('results-group-filter').value : 'all';
+        const evFilter = document.getElementById('results-event-filter') ? document.getElementById('results-event-filter').value : 'all';
+        const q = (document.getElementById('results-search') ? document.getElementById('results-search').value : '').trim().toLowerCase();
+
+        const eventsToShow = [...state.events]
+          .filter(ev => (grpFilter === 'all' || ev.ageGroup === grpFilter) && (evFilter === 'all' || ev.id === evFilter))
+          .sort((a, b) => a.num - b.num);
+
+        if (!eventsToShow.length) {
+          container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400 text-sm">No events found. Add events or import from Excel first.</div>`;
+          return;
+        }
+
+        container.innerHTML = eventsToShow.map((ev, evIdx) => {
+          let rows = computeEventRankedResults(ev.id);
+          if (q) {
+            rows = rows.filter(r =>
+              String(r.name || '').toLowerCase().includes(q) ||
+              String(r.team || '').toLowerCase().includes(q)
+            );
+          }
+          const timedCount = rows.filter(r => r.rank !== null).length;
+
+          if (!rows.length) {
+            return '';
+          }
+
+          const bodyHtml = rows.map(r => {
+            const medal = r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : '';
+            const rankCell = r.rank !== null
+              ? `<span class="inline-flex items-center gap-1 font-extrabold ${r.rank <= 3 ? 'text-ocean-900' : 'text-slate-700'}">${medal} ${r.rank}</span>`
+              : (r.status !== 'OK'
+                  ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">${escapeHtml(r.status)}</span>`
+                  : `<span class="text-slate-300">-</span>`);
+
+            return `
+              <tr class="${r.rank === 1 ? 'bg-amber-50/40' : r.status !== 'OK' ? 'bg-rose-50/30' : 'hover:bg-slate-50'}">
+                <td class="py-2 px-3 text-center w-16">${rankCell}</td>
+                <td class="py-2 px-3 text-center text-[11px] font-semibold text-slate-600">H${r.heat} · L${r.lane}</td>
+                <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(r.name)}</td>
+                <td class="py-2 px-3 text-slate-600 text-center">${escapeHtml(r.age || '-')}</td>
+                <td class="py-2 px-3 text-slate-700">${escapeHtml(r.team || 'Unattached')}</td>
+                <td class="py-2 px-3 text-right font-mono text-slate-500">${escapeHtml(formatTime(r.seedTime))}</td>
+                <td class="py-2 px-3 text-right w-32">
+                  <input
+                    type="text"
+                    data-res-time="${r.id}"
+                    value="${escapeHtml(r.finalTime)}"
+                    placeholder="0:27.45"
+                    class="w-24 text-right font-mono font-bold text-xs rounded border border-slate-300 px-2 py-1 focus:ring-2 focus:ring-sky-500 outline-none bg-white"
+                  />
+                </td>
+                <td class="py-2 px-3 text-center w-24">
+                  <select data-res-status="${r.id}" class="rounded border border-slate-300 px-1.5 py-1 text-[11px] bg-white outline-none">
+                    <option value="OK" ${r.status === 'OK' ? 'selected' : ''}>OK</option>
+                    <option value="DQ" ${r.status === 'DQ' ? 'selected' : ''}>DQ</option>
+                    <option value="DNS" ${r.status === 'DNS' ? 'selected' : ''}>DNS</option>
+                    <option value="DNF" ${r.status === 'DNF' ? 'selected' : ''}>DNF</option>
+                    <option value="EXH" ${r.status === 'EXH' ? 'selected' : ''}>EXH</option>
+                  </select>
+                </td>
+                <td class="py-2 px-3 w-36">
+                  <input
+                    type="text"
+                    data-res-note="${r.id}"
+                    value="${escapeHtml(r.note)}"
+                    placeholder="DQ code / note"
+                    class="w-full text-[11px] rounded border border-slate-200 px-2 py-1 outline-none focus:ring-1 focus:ring-sky-500 bg-white"
+                  />
+                </td>
+              </tr>
+            `;
+          }).join('');
+
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-card ${evIdx > 0 && evFilter === 'all' ? 'print-page-break' : ''}">
+              <div class="bg-slate-800 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-bold">Event ${ev.num} — ${escapeHtml(ev.gender)} ${escapeHtml(ev.name)}</h3>
+                  <p class="text-[11px] text-slate-300">${escapeHtml(ev.ageGroup)} • ${escapeHtml(state.meet.course)}</p>
+                </div>
+                <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+                  ${timedCount} / ${rows.length} Timed
+                </span>
+              </div>
+              <div class="overflow-x-auto table-scroll">
+                <table class="w-full text-left text-xs">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                      <th class="py-2 px-3 text-center">Rank</th>
+                      <th class="py-2 px-3 text-center">H / L</th>
+                      <th class="py-2 px-3">Swimmer Name</th>
+                      <th class="py-2 px-3 text-center">Age</th>
+                      <th class="py-2 px-3">Team / Club</th>
+                      <th class="py-2 px-3 text-right">Seed Time</th>
+                      <th class="py-2 px-3 text-right">Final Time</th>
+                      <th class="py-2 px-3 text-center">Status</th>
+                      <th class="py-2 px-3">DQ / Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">${bodyHtml}</tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        }).join('') || `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400 text-sm">No matching swimmer entries found for Results.</div>`;
+
+        // Bind inline edit inputs (auto-save + live re-rank on blur/change)
+        container.querySelectorAll('[data-res-time]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const id = inp.dataset.resTime;
+            const store = ensureResultsStore();
+            if (!store[id]) store[id] = { finalTime: '', status: 'OK', note: '' };
+            const val = inp.value.trim();
+            store[id].finalTime = val ? (Number.isFinite(parseTimeToSeconds(val)) ? formatTime(val) : val) : '';
+            saveState();
+            renderResultsTab();
+          });
+        });
+        container.querySelectorAll('[data-res-status]').forEach(sel => {
+          sel.addEventListener('change', () => {
+            const id = sel.dataset.resStatus;
+            const store = ensureResultsStore();
+            if (!store[id]) store[id] = { finalTime: '', status: 'OK', note: '' };
+            store[id].status = sel.value;
+            saveState();
+            renderResultsTab();
+          });
+        });
+        container.querySelectorAll('[data-res-note]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const id = inp.dataset.resNote;
+            const store = ensureResultsStore();
+            if (!store[id]) store[id] = { finalTime: '', status: 'OK', note: '' };
+            store[id].note = inp.value.trim();
+            saveState();
+          });
+        });
+        lucide.createIcons();
+      }
+
+      // Parse SST / GNET result file (.gen / .res / .csv / .txt) and apply times by Event #, Heat #, Lane #
+      function parseAndApplySSTResultsText(text, filename = '') {
+        const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (!lines.length) return 0;
+
+        const laneCount = Number(state.meet.lanes) || 8;
+        const mode = state.meet.seedingMode || 'center-out';
+        const store = ensureResultsStore();
+
+        // Build lookup: "eventNum|heatNum|laneNum" -> entryId
+        const slotMap = {};
+        state.events.forEach(ev => {
+          seedEvent(ev.id, laneCount, mode).forEach(h => {
+            h.lanes.forEach(sw => {
+              slotMap[`${ev.num}|${h.heatNum}|${sw.lane}`] = sw.id;
+            });
+          });
+        });
+
+        let curEv = null;
+        let curHeat = null;
+        // Also try reading event/heat from filename like E001H01.gen or 001-01.gen
+        const fnMatch = String(filename).match(/(?:e|ev)?0*(\d+)[-_h]0*(\d+)/i);
+        if (fnMatch) {
+          curEv = parseInt(fnMatch[1], 10);
+          curHeat = parseInt(fnMatch[2], 10);
+        }
+
+        let applied = 0;
+        lines.forEach(line => {
+          // Skip pure comments
+          if (line.startsWith('#') || line.startsWith('//')) return;
+
+          // Delimiter detection (semicolon, comma, pipe, or tab)
+          const delim = line.includes(';') ? ';' : line.includes('|') ? '|' : line.includes('\t') ? '	' : ',';
+          const parts = line.split(delim).map(p => p.replace(/^"|"$/g, '').trim());
+
+          // Skip header row
+          if (/^event/i.test(parts[0]) && /heat|lane|time/i.test(line)) return;
+
+          // Track event/heat header lines like "E;1;F;2" or ";1;2"
+          if (/^E$/i.test(parts[0]) && parts.length >= 4) {
+            curEv = parseInt(parts[1], 10) || curEv;
+            curHeat = parseInt(parts[3], 10) || curHeat;
+            return;
+          }
+
+          let evNum = null, heatNum = null, laneNum = null, timeStr = '', status = 'OK';
+
+          // Format 1: Event,Heat,Lane,Time[,Status] (4+ cols)
+          if (parts.length >= 4 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1]) && /^\d+$/.test(parts[2])) {
+            evNum = parseInt(parts[0], 10);
+            heatNum = parseInt(parts[1], 10);
+            laneNum = parseInt(parts[2], 10);
+            timeStr = parts[3];
+            const rawSt = String(parts[4] || '').toUpperCase();
+            if (/DQ|DSQ/.test(rawSt) || /DQ|DSQ/i.test(timeStr)) status = 'DQ';
+            else if (/DNS|NS/.test(rawSt) || /DNS|NS/i.test(timeStr)) status = 'DNS';
+            else if (/DNF/.test(rawSt) || /DNF/i.test(timeStr)) status = 'DNF';
+          }
+          // Format 2: L;Lane;Time[;Status] using curEv & curHeat from file header or filename
+          else if (/^L$/i.test(parts[0]) && parts.length >= 3 && curEv && curHeat) {
+            laneNum = parseInt(parts[1], 10);
+            timeStr = parts[2];
+            const rawSt = String(parts[3] || '').toUpperCase();
+            if (/DQ|DSQ/.test(rawSt) || /DQ|DSQ/i.test(timeStr)) status = 'DQ';
+            else if (/DNS|NS/.test(rawSt) || /DNS|NS/i.test(timeStr)) status = 'DNS';
+            else if (/DNF/.test(rawSt) || /DNF/i.test(timeStr)) status = 'DNF';
+            evNum = curEv;
+            heatNum = curHeat;
+          }
+          // Format 3: Lane,Time (2-3 cols) using filename Event/Heat
+          else if (parts.length >= 2 && /^\d{1,2}$/.test(parts[0]) && curEv && curHeat) {
+            evNum = curEv;
+            heatNum = curHeat;
+            laneNum = parseInt(parts[0], 10);
+            timeStr = parts[1];
+            const rawSt = String(parts[2] || '').toUpperCase();
+            if (/DQ|DSQ/.test(rawSt) || /DQ|DSQ/i.test(timeStr)) status = 'DQ';
+            else if (/DNS|NS/.test(rawSt) || /DNS|NS/i.test(timeStr)) status = 'DNS';
+            else if (/DNF/.test(rawSt) || /DNF/i.test(timeStr)) status = 'DNF';
+          }
+
+          if (evNum && heatNum && laneNum) {
+            const entryId = slotMap[`${evNum}|${heatNum}|${laneNum}`];
+            if (entryId) {
+              const validTime = status === 'OK' && Number.isFinite(parseTimeToSeconds(timeStr)) ? formatTime(timeStr) : '';
+              if (validTime || status !== 'OK') {
+                store[entryId] = {
+                  finalTime: validTime,
+                  status,
+                  note: filename ? `SST:${filename}` : 'SST Sync'
+                };
+                applied++;
+              }
+            }
+          }
+        });
+
+        return applied;
+      }
+
+      async function syncFromSSTFolder() {
+        if (!sstDirHandle) {
+          toast('Connect your SST shared folder first (or click Upload SST File).', 'warning');
+          return;
+        }
+        try {
+          let totalApplied = 0;
+          let filesScanned = 0;
+          for await (const entry of sstDirHandle.values()) {
+            if (entry.kind === 'file' && /\.(gen|res|csv|txt|lst)$/i.test(entry.name)) {
+              // Skip our outgoing schedule/startlist files
+              if (/^(generic\.sch|startlist\.slx)$/i.test(entry.name)) continue;
+              const file = await entry.getFile();
+              const text = await file.text();
+              totalApplied += parseAndApplySSTResultsText(text, entry.name);
+              filesScanned++;
+            }
+          }
+          sstSyncCount++;
+          saveState();
+          renderResultsTab();
+          const statusEl = document.getElementById('sst-sync-status');
+          const metaEl = document.getElementById('sst-sync-meta');
+          statusEl.textContent = 'Connected & Synced';
+          statusEl.className = 'px-2.5 py-0.5 rounded-full bg-emerald-400/30 text-emerald-100 border border-emerald-300/50 text-[10px] font-bold uppercase tracking-wider';
+          metaEl.classList.remove('hidden');
+          metaEl.textContent = `Folder: ${sstDirHandle.name} • Scanned ${filesScanned} file(s) • Updated ${totalApplied} lane(s) • ${new Date().toLocaleTimeString()}`;
+          if (totalApplied > 0) {
+            toast(`SST Sync: updated ${totalApplied} result(s) from ${filesScanned} file(s)!`, 'success');
+          }
+        } catch (err) {
+          toast('Could not read SST folder. Reconnect folder permission.', 'error');
+        }
       }
 
       // ==================== GENERIC FILE GENERATION ====================
@@ -2423,7 +2859,7 @@
       }
 
       // ==================== TAB & EVENT HANDLERS ====================
-      const ALL_TABS = ['setup', 'import', 'startlist', 'heatlist', 'generic', 'users'];
+      const ALL_TABS = ['setup', 'import', 'startlist', 'heatlist', 'results', 'generic', 'users'];
 
       function canAccessTab(user, tab) {
         if (!user) return false;
@@ -2457,6 +2893,9 @@
         } else if (tab === 'heatlist') {
           document.getElementById('print-doc-type').textContent = 'HEAT SHEET';
           renderHeatList();
+        } else if (tab === 'results') {
+          document.getElementById('print-doc-type').textContent = 'OFFICIAL RESULTS';
+          renderResultsTab();
         } else if (tab === 'generic') {
           renderGenericPreview('txt');
         } else if (tab === 'users') {
@@ -2474,6 +2913,7 @@
         renderSetupTab();
         renderStartList();
         renderHeatList();
+        renderResultsTab();
         if (activeTab === 'generic') renderGenericPreview('txt');
       }
 
@@ -3032,6 +3472,120 @@
         toast('Heat List CSV exported!', 'success');
       });
 
+      // Results filters & exports
+      ['results-group-filter', 'results-event-filter', 'results-search'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderResultsTab);
+        document.getElementById(id).addEventListener('change', renderResultsTab);
+      });
+
+      document.getElementById('btn-sst-connect-folder').addEventListener('click', async () => {
+        if (!window.showDirectoryPicker) {
+          toast('Folder watch works in Chrome/Edge desktop. Use "Upload SST File" here.', 'warning');
+          return;
+        }
+        try {
+          sstDirHandle = await window.showDirectoryPicker({ mode: 'read' });
+          toast(`Connected SST folder: ${sstDirHandle.name}`, 'success');
+          await syncFromSSTFolder();
+        } catch (e) {
+          if (e && e.name !== 'AbortError') {
+            toast('Could not open folder. Use "Upload SST File" instead.', 'warning');
+          }
+        }
+      });
+
+      document.getElementById('btn-sst-sync-now').addEventListener('click', syncFromSSTFolder);
+
+      document.getElementById('toggle-sst-autosync').addEventListener('change', (e) => {
+        if (sstAutoSyncTimer) {
+          clearInterval(sstAutoSyncTimer);
+          sstAutoSyncTimer = null;
+        }
+        if (e.target.checked) {
+          if (!sstDirHandle) {
+            toast('Connect SST folder first to enable Auto-Sync.', 'warning');
+            e.target.checked = false;
+            return;
+          }
+          syncFromSSTFolder();
+          sstAutoSyncTimer = setInterval(syncFromSSTFolder, 5000);
+          toast('SST Auto-Sync enabled (every 5 seconds)', 'success');
+        } else {
+          toast('SST Auto-Sync paused', 'info');
+        }
+      });
+
+      document.getElementById('input-sst-result-files').addEventListener('change', async (e) => {
+        const files = [...(e.target.files || [])];
+        if (!files.length) return;
+        let total = 0;
+        for (const f of files) {
+          const text = await f.text();
+          total += parseAndApplySSTResultsText(text, f.name);
+        }
+        saveState();
+        renderResultsTab();
+        toast(total > 0 ? `Imported ${total} result(s) from ${files.length} SST file(s)!` : 'No matching Event/Heat/Lane times found in uploaded file(s).', total > 0 ? 'success' : 'warning');
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-export-results-xlsx').addEventListener('click', () => {
+        const grpFilter = document.getElementById('results-group-filter').value;
+        const evFilter = document.getElementById('results-event-filter').value;
+        const rows = [];
+        [...state.events]
+          .filter(ev => (grpFilter === 'all' || ev.ageGroup === grpFilter) && (evFilter === 'all' || ev.id === evFilter))
+          .sort((a, b) => a.num - b.num)
+          .forEach(ev => {
+            computeEventRankedResults(ev.id).forEach(r => {
+              rows.push({
+                'Event #': ev.num,
+                'Event': `${ev.gender} ${ev.name}`,
+                'Group': ev.ageGroup,
+                'Rank': r.rank !== null ? r.rank : r.status,
+                'Heat': r.heat,
+                'Lane': r.lane,
+                'Swimmer Name': r.name,
+                'Age': r.age,
+                'Team / Club': r.team,
+                'Seed Time': formatTime(r.seedTime),
+                'Final Time': r.finalTime || '',
+                'Status': r.status,
+                'DQ / Remarks': r.note || ''
+              });
+            });
+          });
+        if (!rows.length) {
+          toast('No results to export.', 'warning');
+          return;
+        }
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Official Results');
+        XLSX.writeFile(wb, 'SwimMeet_Official_Results.xlsx');
+        toast('Official Results Excel downloaded!', 'success');
+      });
+
+      document.getElementById('btn-export-results-csv').addEventListener('click', () => {
+        const lines = ['Event #,Event,Group,Rank,Heat,Lane,Swimmer Name,Age,Team,Seed Time,Final Time,Status,Remarks'];
+        [...state.events].sort((a, b) => a.num - b.num).forEach(ev => {
+          computeEventRankedResults(ev.id).forEach(r => {
+            lines.push([
+              ev.num, `"${ev.gender} ${ev.name}"`, `"${ev.ageGroup}"`,
+              r.rank !== null ? r.rank : r.status, r.heat, r.lane,
+              `"${r.name}"`, r.age, `"${r.team}"`,
+              formatTime(r.seedTime), r.finalTime || '', r.status, `"${r.note || ''}"`
+            ].join(','));
+          });
+        });
+        downloadBlob(lines.join('\n'), 'SwimMeet_Official_Results.csv', 'text/csv;charset=utf-8;');
+        toast('Official Results CSV downloaded!', 'success');
+      });
+
+      document.getElementById('btn-print-results').addEventListener('click', () => {
+        document.getElementById('print-doc-type').textContent = 'OFFICIAL RESULTS';
+        window.print();
+      });
+
       // Generic files tab actions
       document.getElementById('btn-export-sst-sch').addEventListener('click', () => {
         if (!state.events.length) {
@@ -3143,7 +3697,7 @@
           role: 'Owner (Full Access)',
           isOwner: true,
           active: true,
-          permissions: { setup: true, import: true, startlist: true, heatlist: true, generic: true }
+          permissions: { setup: true, import: true, startlist: true, heatlist: true, results: true, generic: true }
         };
       }
 
@@ -3190,11 +3744,11 @@
 
       function applyRolePreset(role) {
         const map = {
-          'Volunteer (Check-In)': { setup: false, import: false, startlist: true, heatlist: true, generic: false },
-          'Marshal / Heat Desk': { setup: false, import: false, startlist: true, heatlist: true, generic: false },
-          'Entry Operator': { setup: false, import: true, startlist: true, heatlist: false, generic: false },
-          'Referee': { setup: true, import: false, startlist: true, heatlist: true, generic: true },
-          'Club Coach': { setup: false, import: true, startlist: true, heatlist: true, generic: false }
+          'Volunteer (Check-In)': { setup: false, import: false, startlist: true, heatlist: true, results: false, generic: false },
+          'Marshal / Heat Desk': { setup: false, import: false, startlist: true, heatlist: true, results: false, generic: false },
+          'Entry Operator': { setup: false, import: true, startlist: true, heatlist: false, results: false, generic: false },
+          'Referee': { setup: true, import: false, startlist: true, heatlist: true, results: true, generic: true },
+          'Club Coach': { setup: false, import: true, startlist: true, heatlist: true, results: true, generic: false }
         };
         const p = map[role];
         if (!p) return;
@@ -3202,6 +3756,7 @@
         document.getElementById('perm-import').checked = p.import;
         document.getElementById('perm-startlist').checked = p.startlist;
         document.getElementById('perm-heatlist').checked = p.heatlist;
+        document.getElementById('perm-results').checked = Boolean(p.results);
         document.getElementById('perm-generic').checked = p.generic;
       }
 
@@ -3209,7 +3764,7 @@
         if (u.isOwner) {
           return '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Full Access (Owner)</span>';
         }
-        const labels = { setup: 'Setup', import: 'Excel', startlist: 'Start List', heatlist: 'Heat List', generic: 'Generic Files' };
+        const labels = { setup: 'Setup', import: 'Excel', startlist: 'Start List', heatlist: 'Heat List', results: 'Results', generic: 'Generic Files' };
         const items = Object.keys(labels).filter(k => u.permissions && u.permissions[k]);
         if (!items.length) return '<span class="text-slate-400 italic">No tabs allowed</span>';
         return items.map(k => `<span class="inline-block mr-1 mb-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-semibold">${labels[k]}</span>`).join('');
@@ -3386,6 +3941,7 @@ Password: ${u.password}`;
           import: document.getElementById('perm-import').checked,
           startlist: document.getElementById('perm-startlist').checked,
           heatlist: document.getElementById('perm-heatlist').checked,
+          results: document.getElementById('perm-results').checked,
           generic: document.getElementById('perm-generic').checked
         };
 
