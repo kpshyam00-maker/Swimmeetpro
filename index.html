@@ -226,7 +226,92 @@
         break-after: auto;
       }
     }
-        /* Custom scrollbar for wide tables on mobile */
+        /* Custom Uploaded Physical Certificate Layout */
+    .cert-custom-sheet {
+      position: relative;
+      background: #ffffff;
+      margin: 0 auto;
+      overflow: hidden;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.14);
+      border-radius: 4px;
+      user-select: none;
+    }
+    .cert-custom-sheet.orient-landscape {
+      width: 100%;
+      max-width: 900px;
+      aspect-ratio: 297 / 210;
+    }
+    .cert-custom-sheet.orient-portrait {
+      width: 100%;
+      max-width: 580px;
+      aspect-ratio: 210 / 297;
+    }
+    .cert-custom-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      pointer-events: none;
+    }
+    .cert-field-item {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+      line-height: 1.15;
+      letter-spacing: 0.01em;
+    }
+    .cert-field-item.draggable {
+      cursor: grab;
+      padding: 2px 6px;
+      border: 1.5px dashed rgba(2, 132, 199, 0.7);
+      background: rgba(255, 255, 255, 0.55);
+      border-radius: 4px;
+    }
+    .cert-field-item.draggable:hover {
+      background: rgba(224, 242, 254, 0.85);
+      border-color: #0284c7;
+    }
+    .cert-field-item.draggable:active { cursor: grabbing; }
+    .cert-field-item.selected-field {
+      border: 2px solid #d97706 !important;
+      background: rgba(254, 243, 199, 0.85) !important;
+      z-index: 20;
+    }
+    @media print {
+      body.print-certs-mode .cert-custom-sheet {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        max-width: none !important;
+        margin: 0 !important;
+        page-break-after: always;
+        break-after: page;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+      body.print-certs-mode .cert-custom-sheet.orient-landscape {
+        width: 297mm !important;
+        height: 210mm !important;
+      }
+      body.print-certs-mode .cert-custom-sheet.orient-portrait {
+        width: 210mm !important;
+        height: 297mm !important;
+      }
+      body.print-certs-mode .cert-custom-sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      body.print-certs-mode.certs-text-only .cert-custom-bg {
+        display: none !important;
+        visibility: hidden !important;
+      }
+      body.print-certs-mode .cert-field-item.draggable {
+        border: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+      }
+    }
+    /* Custom scrollbar for wide tables on mobile */
     .table-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
     .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
     .table-scroll::-webkit-scrollbar-track { background: transparent; }
@@ -1112,7 +1197,67 @@
             <input id="certs-sig-right" type="text" value="Organizing Secretary" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 outline-none" />
           </div>
         </div>
-        <div class="text-[11px] font-semibold text-slate-500" id="certs-count-label">0 certificates ready</div>
+        <!-- Certificate Mode Switcher + Physical Certificate Upload Studio -->
+        <div class="pt-3 border-t border-slate-100 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 text-xs font-semibold">
+              <button id="btn-cert-mode-builtin" type="button" class="px-3 py-1.5 rounded-md bg-white text-ocean-900 shadow-sm transition">
+                Built-in Design
+              </button>
+              <button id="btn-cert-mode-custom" type="button" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">
+                Upload Physical Certificate
+              </button>
+            </div>
+            <div class="text-[11px] font-semibold text-slate-500" id="certs-count-label">0 certificates ready</div>
+          </div>
+
+          <div id="cert-custom-panel" class="hidden rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="px-3 py-1.5 bg-ocean-700 hover:bg-ocean-800 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 cursor-pointer transition">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i> Upload Certificate Image (JPG/PNG)
+                  <input id="input-cert-bg" type="file" accept="image/*" class="hidden" />
+                </label>
+                <button id="btn-cert-bg-remove" type="button" class="hidden px-2.5 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold rounded-lg transition">
+                  Remove Image
+                </button>
+                <select id="cert-custom-orient" class="rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white text-xs font-semibold outline-none">
+                  <option value="landscape">A4 Landscape (297×210 mm)</option>
+                  <option value="portrait">A4 Portrait (210×297 mm)</option>
+                </select>
+                <button id="btn-cert-reset-layout" type="button" class="px-2.5 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold rounded-lg transition">
+                  Reset Positions
+                </button>
+              </div>
+              <label class="inline-flex items-center gap-2 text-xs font-bold text-amber-900 bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 cursor-pointer">
+                <input id="cert-print-text-only" type="checkbox" class="rounded text-amber-600 focus:ring-amber-500" />
+                Print Text ONLY (over physical paper)
+              </label>
+            </div>
+
+            <p class="text-[11px] text-amber-900/90">
+              <strong>How to align:</strong> Upload your scanned physical certificate photo → <strong>drag each blue box</strong> directly onto the exact blank line! Toggle <strong>Print Text ONLY</strong> when feeding real pre-printed certificates into your printer (uncheck to print with background image onto blank white paper).
+            </p>
+
+            <!-- Field controls grid -->
+            <div class="overflow-x-auto bg-white border border-amber-200 rounded-lg">
+              <table class="w-full text-[11px] text-left">
+                <thead class="bg-amber-100/60 text-slate-700 uppercase text-[10px]">
+                  <tr>
+                    <th class="px-2 py-1.5">Show</th>
+                    <th class="px-2 py-1.5">Field</th>
+                    <th class="px-2 py-1.5 text-center">Left (X%)</th>
+                    <th class="px-2 py-1.5 text-center">Top (Y%)</th>
+                    <th class="px-2 py-1.5 text-center">Size (px)</th>
+                    <th class="px-2 py-1.5 text-center">Color</th>
+                    <th class="px-2 py-1.5 text-center">Bold</th>
+                  </tr>
+                </thead>
+                <tbody id="cert-fields-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div id="certs-preview-container" class="space-y-6"></div>
@@ -3149,6 +3294,30 @@
         }
 
         const m = state.meet;
+        applyCertModeUI();
+        if (certCustom.mode === 'custom') {
+          renderCertFieldsTable();
+          const orientClass = certCustom.orient === 'portrait' ? 'orient-portrait' : 'orient-landscape';
+          container.innerHTML = items.map(({ ev, r }, idx) => {
+            const fieldsHtml = certCustom.fields.filter(f => f.show).map(f => {
+              const val = getCertFieldValue(f.key, ev, r);
+              if (!val) return '';
+              const dragCls = idx === 0 ? `draggable ${f.key === selectedCertFieldKey ? 'selected-field' : ''}` : '';
+              return `<div class="cert-field-item ${dragCls}" data-field-key="${f.key}" style="left:${f.x}%; top:${f.y}%; font-size:${f.size}px; color:${f.color}; font-weight:${f.bold ? '800' : '500'};">${escapeHtml(val)}</div>`;
+            }).join('');
+            const bgHtml = certCustom.bgDataUrl
+              ? `<img src="${certCustom.bgDataUrl}" alt="Certificate Background" class="cert-custom-bg" />`
+              : `<div class="cert-custom-bg flex items-center justify-center border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400 text-sm font-semibold no-print">Click "Upload Certificate Image (JPG/PNG)" above to place your physical certificate here</div>`;
+            const labelHtml = idx === 0
+              ? `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 mb-2 no-print max-w-[900px] mx-auto">Live Alignment Preview (Certificate #1 of ${items.length}) — Drag the boxes onto your certificate lines! Changes apply to all ${items.length} certificates.</div>`
+              : '';
+            return `${labelHtml}<div class="cert-custom-sheet ${orientClass}" data-cert-idx="${idx}">${bgHtml}${fieldsHtml}</div>`;
+          }).join('');
+          const firstSheet = container.querySelector('.cert-custom-sheet[data-cert-idx="0"]');
+          if (firstSheet) attachCertDragHandlers(firstSheet);
+          return;
+        }
+
         const previewItems = items; // Render all filtered so print outputs every single one
         container.innerHTML = previewItems.map(({ ev, r }) => {
           const isWinner = r.rank !== null && r.rank <= 3;
@@ -4706,12 +4875,289 @@
         document.getElementById(id).addEventListener('change', renderCertificatesTab);
         document.getElementById(id).addEventListener('input', renderCertificatesTab);
       });
+      // ==================== PHYSICAL CERTIFICATE UPLOAD & ALIGNMENT STUDIO ====================
+      const CERT_CUSTOM_KEY = 'swimmeet_pro_cert_custom_v1';
+      const DEFAULT_CERT_FIELDS = [
+        { key: 'name', label: 'Swimmer Name', show: true, x: 50, y: 44, size: 28, color: '#0c4a6e', bold: true },
+        { key: 'team', label: 'Club / State', show: true, x: 50, y: 52, size: 16, color: '#1e293b', bold: true },
+        { key: 'event', label: 'Event Name', show: true, x: 50, y: 60, size: 16, color: '#0f172a', bold: true },
+        { key: 'group', label: 'Age Group', show: true, x: 33, y: 67, size: 14, color: '#334155', bold: true },
+        { key: 'rank', label: 'Place / Rank', show: true, x: 67, y: 67, size: 15, color: '#b45309', bold: true },
+        { key: 'time', label: 'Final Time', show: true, x: 50, y: 74, size: 15, color: '#0c4a6e', bold: true },
+        { key: 'date', label: 'Meet Date', show: true, x: 25, y: 84, size: 13, color: '#334155', bold: false },
+        { key: 'venue', label: 'Venue', show: false, x: 75, y: 84, size: 13, color: '#334155', bold: false }
+      ];
+
+      function loadCertCustom() {
+        try {
+          const raw = localStorage.getItem(CERT_CUSTOM_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (p && Array.isArray(p.fields)) {
+              return {
+                mode: p.mode === 'custom' ? 'custom' : 'builtin',
+                bgDataUrl: p.bgDataUrl || '',
+                orient: p.orient === 'portrait' ? 'portrait' : 'landscape',
+                printTextOnly: Boolean(p.printTextOnly),
+                fields: DEFAULT_CERT_FIELDS.map(def => {
+                  const found = p.fields.find(f => f.key === def.key);
+                  return found ? { ...def, ...found } : { ...def };
+                })
+              };
+            }
+          }
+        } catch (e) {}
+        return {
+          mode: 'builtin',
+          bgDataUrl: '',
+          orient: 'landscape',
+          printTextOnly: false,
+          fields: DEFAULT_CERT_FIELDS.map(f => ({ ...f }))
+        };
+      }
+
+      let certCustom = loadCertCustom();
+      let selectedCertFieldKey = 'name';
+
+      function saveCertCustom() {
+        try {
+          localStorage.setItem(CERT_CUSTOM_KEY, JSON.stringify(certCustom));
+        } catch (e) {
+          toast('Image too large to save in browser storage. Try a smaller JPG/PNG.', 'warning');
+        }
+      }
+
+      function applyCertModeUI() {
+        const isCustom = certCustom.mode === 'custom';
+        const btnB = document.getElementById('btn-cert-mode-builtin');
+        const btnC = document.getElementById('btn-cert-mode-custom');
+        const panel = document.getElementById('cert-custom-panel');
+        const btnRm = document.getElementById('btn-cert-bg-remove');
+        const selOrient = document.getElementById('cert-custom-orient');
+        const chkTextOnly = document.getElementById('cert-print-text-only');
+
+        if (btnB) btnB.className = isCustom
+          ? 'px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition'
+          : 'px-3 py-1.5 rounded-md bg-white text-ocean-900 shadow-sm transition';
+        if (btnC) btnC.className = isCustom
+          ? 'px-3 py-1.5 rounded-md bg-amber-600 text-white shadow-sm transition'
+          : 'px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition';
+        if (panel) panel.classList.toggle('hidden', !isCustom);
+        if (btnRm) btnRm.classList.toggle('hidden', !certCustom.bgDataUrl);
+        if (selOrient) selOrient.value = certCustom.orient;
+        if (chkTextOnly) chkTextOnly.checked = certCustom.printTextOnly;
+      }
+
+      function renderCertFieldsTable() {
+        const tbody = document.getElementById('cert-fields-tbody');
+        if (!tbody) return;
+        tbody.innerHTML = certCustom.fields.map(f => `
+          <tr class="${f.key === selectedCertFieldKey ? 'bg-amber-50' : ''}">
+            <td class="px-2 py-1 text-center">
+              <input type="checkbox" data-cf-show="${f.key}" ${f.show ? 'checked' : ''} class="rounded text-amber-600" />
+            </td>
+            <td class="px-2 py-1 font-bold text-slate-800 whitespace-nowrap">${escapeHtml(f.label)}</td>
+            <td class="px-2 py-1 text-center">
+              <input type="number" step="0.5" min="0" max="100" data-cf-x="${f.key}" value="${Number(f.x).toFixed(1)}" class="w-14 rounded border border-slate-300 px-1 py-0.5 text-center font-mono" />
+            </td>
+            <td class="px-2 py-1 text-center">
+              <input type="number" step="0.5" min="0" max="100" data-cf-y="${f.key}" value="${Number(f.y).toFixed(1)}" class="w-14 rounded border border-slate-300 px-1 py-0.5 text-center font-mono" />
+            </td>
+            <td class="px-2 py-1 text-center">
+              <input type="number" step="1" min="8" max="72" data-cf-size="${f.key}" value="${Number(f.size)}" class="w-14 rounded border border-slate-300 px-1 py-0.5 text-center font-mono" />
+            </td>
+            <td class="px-2 py-1 text-center">
+              <input type="color" data-cf-color="${f.key}" value="${f.color || '#0f172a'}" class="w-7 h-5 rounded border border-slate-300 cursor-pointer" />
+            </td>
+            <td class="px-2 py-1 text-center">
+              <input type="checkbox" data-cf-bold="${f.key}" ${f.bold ? 'checked' : ''} class="rounded text-sky-600" />
+            </td>
+          </tr>
+        `).join('');
+
+        tbody.querySelectorAll('[data-cf-show]').forEach(el => {
+          el.addEventListener('change', () => {
+            const f = certCustom.fields.find(i => i.key === el.dataset.cfShow);
+            if (f) { f.show = el.checked; saveCertCustom(); renderCertificatesTab(); }
+          });
+        });
+        tbody.querySelectorAll('[data-cf-x]').forEach(el => {
+          el.addEventListener('input', () => {
+            const f = certCustom.fields.find(i => i.key === el.dataset.cfX);
+            if (f) { f.x = Math.max(0, Math.min(100, parseFloat(el.value) || 0)); saveCertCustom(); renderCertificatesTab(); }
+          });
+        });
+        tbody.querySelectorAll('[data-cf-y]').forEach(el => {
+          el.addEventListener('input', () => {
+            const f = certCustom.fields.find(i => i.key === el.dataset.cfY);
+            if (f) { f.y = Math.max(0, Math.min(100, parseFloat(el.value) || 0)); saveCertCustom(); renderCertificatesTab(); }
+          });
+        });
+        tbody.querySelectorAll('[data-cf-size]').forEach(el => {
+          el.addEventListener('input', () => {
+            const f = certCustom.fields.find(i => i.key === el.dataset.cfSize);
+            if (f) { f.size = Math.max(8, Math.min(72, parseInt(el.value, 10) || 14)); saveCertCustom(); renderCertificatesTab(); }
+          });
+        });
+        tbody.querySelectorAll('[data-cf-color]').forEach(el => {
+          el.addEventListener('input', () => {
+            const f = certCustom.fields.find(i => i.key === el.dataset.cfColor);
+            if (f) { f.color = el.value; saveCertCustom(); renderCertificatesTab(); }
+          });
+        });
+        tbody.querySelectorAll('[data-cf-bold]').forEach(el => {
+          el.addEventListener('change', () => {
+            const f = certCustom.fields.find(i => i.key === el.dataset.cfBold);
+            if (f) { f.bold = el.checked; saveCertCustom(); renderCertificatesTab(); }
+          });
+        });
+      }
+
+      function getCertFieldValue(key, ev, r) {
+        const m = state.meet || {};
+        const rankTxt = r.rank === 1 ? 'FIRST PLACE' : r.rank === 2 ? 'SECOND PLACE' : r.rank === 3 ? 'THIRD PLACE' : (r.rank ? `PLACE ${r.rank}` : 'PARTICIPATION');
+        const map = {
+          name: (r.name || '').toUpperCase(),
+          team: r.team || 'Unattached',
+          event: `${ev.gender} ${ev.name}`.trim(),
+          group: ev.ageGroup || '',
+          rank: rankTxt,
+          time: r.finalTime || '',
+          date: m.date || '',
+          venue: m.venue || ''
+        };
+        return map[key] || '';
+      }
+
+      function attachCertDragHandlers(sheetEl) {
+        sheetEl.querySelectorAll('.cert-field-item.draggable').forEach(el => {
+          el.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            const key = el.dataset.fieldKey;
+            selectedCertFieldKey = key;
+            const field = certCustom.fields.find(f => f.key === key);
+            if (!field) return;
+            el.setPointerCapture(e.pointerId);
+            const rect = sheetEl.getBoundingClientRect();
+
+            const onMove = (ev) => {
+              const nx = ((ev.clientX - rect.left) / rect.width) * 100;
+              const ny = ((ev.clientY - rect.top) / rect.height) * 100;
+              field.x = Math.round(Math.max(2, Math.min(98, nx)) * 2) / 2;
+              field.y = Math.round(Math.max(2, Math.min(98, ny)) * 2) / 2;
+              el.style.left = field.x + '%';
+              el.style.top = field.y + '%';
+              const xInp = document.querySelector(`[data-cf-x="${key}"]`);
+              const yInp = document.querySelector(`[data-cf-y="${key}"]`);
+              if (xInp) xInp.value = field.x.toFixed(1);
+              if (yInp) yInp.value = field.y.toFixed(1);
+            };
+            const onUp = () => {
+              el.removeEventListener('pointermove', onMove);
+              el.removeEventListener('pointerup', onUp);
+              el.removeEventListener('pointercancel', onUp);
+              saveCertCustom();
+              renderCertFieldsTable();
+              document.querySelectorAll(`.cert-field-item[data-field-key="${key}"]`).forEach(other => {
+                other.style.left = field.x + '%';
+                other.style.top = field.y + '%';
+              });
+            };
+            el.addEventListener('pointermove', onMove);
+            el.addEventListener('pointerup', onUp);
+            el.addEventListener('pointercancel', onUp);
+          });
+        });
+      }
+
+      const btnCertModeBuiltin = document.getElementById('btn-cert-mode-builtin');
+      if (btnCertModeBuiltin) btnCertModeBuiltin.addEventListener('click', () => {
+        certCustom.mode = 'builtin'; saveCertCustom(); applyCertModeUI(); renderCertificatesTab();
+      });
+      const btnCertModeCustom = document.getElementById('btn-cert-mode-custom');
+      if (btnCertModeCustom) btnCertModeCustom.addEventListener('click', () => {
+        certCustom.mode = 'custom'; saveCertCustom(); applyCertModeUI(); renderCertFieldsTable(); renderCertificatesTab();
+      });
+      const selCertOrient = document.getElementById('cert-custom-orient');
+      if (selCertOrient) selCertOrient.addEventListener('change', () => {
+        certCustom.orient = selCertOrient.value; saveCertCustom(); renderCertificatesTab();
+      });
+      const chkCertTextOnly = document.getElementById('cert-print-text-only');
+      if (chkCertTextOnly) chkCertTextOnly.addEventListener('change', () => {
+        certCustom.printTextOnly = chkCertTextOnly.checked; saveCertCustom();
+      });
+      const btnCertResetLayout = document.getElementById('btn-cert-reset-layout');
+      if (btnCertResetLayout) btnCertResetLayout.addEventListener('click', () => {
+        certCustom.fields = DEFAULT_CERT_FIELDS.map(f => ({ ...f }));
+        saveCertCustom(); renderCertFieldsTable(); renderCertificatesTab();
+        toast('Field positions reset to default.', 'info');
+      });
+      const btnCertBgRemove = document.getElementById('btn-cert-bg-remove');
+      if (btnCertBgRemove) btnCertBgRemove.addEventListener('click', () => {
+        certCustom.bgDataUrl = '';
+        saveCertCustom(); applyCertModeUI(); renderCertificatesTab();
+        toast('Background image removed.', 'info');
+      });
+      const inpCertBg = document.getElementById('input-cert-bg');
+      if (inpCertBg) inpCertBg.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1600;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const cv = document.createElement('canvas');
+            cv.width = w; cv.height = h;
+            cv.getContext('2d').drawImage(img, 0, 0, w, h);
+            certCustom.bgDataUrl = cv.toDataURL('image/jpeg', 0.86);
+            certCustom.mode = 'custom';
+            certCustom.orient = w >= h ? 'landscape' : 'portrait';
+            saveCertCustom();
+            applyCertModeUI();
+            renderCertFieldsTable();
+            renderCertificatesTab();
+            toast('Physical certificate image uploaded! Drag each blue box onto the blank line.', 'success');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      function injectDynamicCertPageStyle(orient) {
+        let styleEl = document.getElementById('dynamic-cert-page-style');
+        if (!styleEl) {
+          styleEl = document.createElement('style');
+          styleEl.id = 'dynamic-cert-page-style';
+          document.head.appendChild(styleEl);
+        }
+        styleEl.textContent = `@media print { @page { size: A4 ${orient}; margin: 0; } }`;
+      }
+
       document.getElementById('btn-print-certs').addEventListener('click', () => {
         renderCertificatesTab();
         document.body.classList.add('print-certs-mode');
+        if (certCustom.mode === 'custom') {
+          injectDynamicCertPageStyle(certCustom.orient);
+          if (certCustom.printTextOnly) {
+            document.body.classList.add('certs-text-only');
+          }
+        }
         setTimeout(() => {
           window.print();
-          document.body.classList.remove('print-certs-mode');
+          setTimeout(() => {
+            document.body.classList.remove('print-certs-mode');
+            document.body.classList.remove('certs-text-only');
+            const st = document.getElementById('dynamic-cert-page-style');
+            if (st) st.remove();
+          }, 500);
         }, 120);
       });
 
