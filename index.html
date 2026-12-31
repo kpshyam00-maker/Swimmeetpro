@@ -291,6 +291,9 @@
           <button data-tab="results" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition text-sky-100 hover:bg-ocean-800">
             <i data-lucide="award" class="w-4 h-4"></i> Results
           </button>
+          <button data-tab="standings" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition text-sky-100 hover:bg-ocean-800">
+            <i data-lucide="trophy" class="w-4 h-4"></i> Medal Tally
+          </button>
           <button data-tab="generic" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition text-sky-100 hover:bg-ocean-800">
             <i data-lucide="file-output" class="w-4 h-4"></i> Generic Files
           </button>
@@ -852,6 +855,138 @@
       <div id="results-container" class="space-y-6"></div>
     </section>
 
+    <!-- ==================== TAB: MEDAL TALLY, TEAM POINTS & BEST SWIMMER ==================== -->
+    <section id="tab-standings" class="hidden space-y-5">
+      <!-- Summary Trophy KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-gradient-to-br from-amber-500 to-orange-600 text-white rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-amber-100">
+            <span>Leading Team / State</span>
+            <i data-lucide="trophy" class="w-4 h-4 text-amber-100"></i>
+          </div>
+          <div id="kpi-lead-team" class="text-lg font-extrabold mt-1 truncate">No results yet</div>
+          <div id="kpi-lead-team-meta" class="text-[11px] text-amber-100/90 mt-0.5">Enter or sync times in Results</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-sky-700">
+            <span>Best Swimmer (Boys)</span>
+            <i data-lucide="medal" class="w-4 h-4 text-sky-600"></i>
+          </div>
+          <div id="kpi-best-boy" class="text-base font-extrabold text-slate-900 mt-1 truncate">—</div>
+          <div id="kpi-best-boy-meta" class="text-[11px] text-slate-500 mt-0.5">Individual events only</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-pink-700">
+            <span>Best Swimmer (Girls)</span>
+            <i data-lucide="medal" class="w-4 h-4 text-pink-600"></i>
+          </div>
+          <div id="kpi-best-girl" class="text-base font-extrabold text-slate-900 mt-1 truncate">—</div>
+          <div id="kpi-best-girl-meta" class="text-[11px] text-slate-500 mt-0.5">Individual events only</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <span>Events Scored</span>
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+          </div>
+          <div id="kpi-events-scored" class="text-2xl font-extrabold text-slate-900 mt-1">0 / 0</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Live from Results tab</div>
+        </div>
+      </div>
+
+      <!-- Controls Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm no-print">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 text-xs">
+            <select id="standings-group-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
+              <option value="all">All Groups</option>
+            </select>
+            <select id="standings-gender-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
+              <option value="all">All Genders</option>
+              <option value="Boys">Boys</option>
+              <option value="Girls">Girls</option>
+            </select>
+            <select id="standings-scoring-mode" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
+              <option value="top8">Points: Top 8 (9-7-6-5-4-3-2-1)</option>
+              <option value="top6">Points: Top 6 (7-5-4-3-2-1)</option>
+              <option value="top3">Points: Top 3 (5-3-1)</option>
+              <option value="medals">Medals Only (No Points)</option>
+            </select>
+            <select id="standings-sort-mode" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
+              <option value="points">Rank By: Total Points</option>
+              <option value="medals">Rank By: Medals (G → S → B)</option>
+            </select>
+            <label class="inline-flex items-center gap-1.5 font-medium text-slate-700 cursor-pointer ml-1">
+              <input id="standings-double-relay" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+              2× Relay Pts
+            </label>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-export-standings-xlsx" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Export Standings (.xlsx)
+            </button>
+            <button id="btn-print-standings" class="px-3.5 py-2 bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Standings
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Leaderboards Grid -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <!-- Team Points & Medal Tally -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-card">
+          <div class="px-5 py-3 border-b border-slate-200 bg-slate-800 text-white flex items-center justify-between">
+            <h2 class="text-sm font-bold flex items-center gap-2">
+              <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i> Team Points &amp; Medal Tally
+            </h2>
+            <span id="team-tally-count" class="text-[11px] text-slate-300">0 teams</span>
+          </div>
+          <div class="overflow-x-auto table-scroll">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                  <th class="py-2.5 px-3 text-center w-12">Rank</th>
+                  <th class="py-2.5 px-3">Team / State</th>
+                  <th class="py-2.5 px-2 text-center">🥇</th>
+                  <th class="py-2.5 px-2 text-center">🥈</th>
+                  <th class="py-2.5 px-2 text-center">🥉</th>
+                  <th class="py-2.5 px-2 text-center">Total</th>
+                  <th class="py-2.5 px-3 text-right">Points</th>
+                </tr>
+              </thead>
+              <tbody id="team-tally-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Best Swimmer (Individual Champion) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-card">
+          <div class="px-5 py-3 border-b border-slate-200 bg-ocean-900 text-white flex items-center justify-between">
+            <h2 class="text-sm font-bold flex items-center gap-2">
+              <i data-lucide="crown" class="w-4 h-4 text-amber-300"></i> Best Swimmer (Individual Champion)
+            </h2>
+            <span id="champ-count" class="text-[11px] text-sky-200">Top 25</span>
+          </div>
+          <div class="overflow-x-auto table-scroll">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                  <th class="py-2.5 px-3 text-center w-12">Rank</th>
+                  <th class="py-2.5 px-3">Swimmer</th>
+                  <th class="py-2.5 px-3">Team / State</th>
+                  <th class="py-2.5 px-2 text-center">🥇</th>
+                  <th class="py-2.5 px-2 text-center">🥈</th>
+                  <th class="py-2.5 px-2 text-center">🥉</th>
+                  <th class="py-2.5 px-3 text-right">Pts</th>
+                </tr>
+              </thead>
+              <tbody id="champ-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ==================== TAB 5: GENERIC FILES ==================== -->
     <section id="tab-generic" class="hidden space-y-6">
       <!-- Featured Card: Superior Swim Timing (SST Control) -->
@@ -1029,6 +1164,10 @@
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input id="perm-results" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
                   <span class="font-medium text-slate-800">Results &amp; SST Live Sync</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input id="perm-standings" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                  <span class="font-medium text-slate-800">Medal Tally &amp; Team Points</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input id="perm-generic" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
@@ -1876,6 +2015,12 @@
         const hlGrpPrev = hlGrp.value;
         hlGrp.innerHTML = grpOpts;
         if (hlGrpPrev && [...hlGrp.options].some(o => o.value === hlGrpPrev)) hlGrp.value = hlGrpPrev;
+        const stGrp = document.getElementById('standings-group-filter');
+        if (stGrp) {
+          const stGrpPrev = stGrp.value;
+          stGrp.innerHTML = grpOpts;
+          if (stGrpPrev && [...stGrp.options].some(o => o.value === stGrpPrev)) stGrp.value = stGrpPrev;
+        }
         const resGrp = document.getElementById('results-group-filter');
         if (resGrp) {
           const resGrpPrev = resGrp.value;
@@ -2555,6 +2700,165 @@
         }
       }
 
+      // ==================== MEDAL TALLY, TEAM POINTS & BEST SWIMMER ====================
+      function getPointsForRank(rank, mode, isRelay, doubleRelay) {
+        if (!rank || rank < 1) return 0;
+        const tables = {
+          top8: [9, 7, 6, 5, 4, 3, 2, 1],
+          top6: [7, 5, 4, 3, 2, 1],
+          top3: [5, 3, 1],
+          medals: []
+        };
+        const tbl = tables[mode] || tables.top8;
+        const base = tbl[rank - 1] || 0;
+        return (isRelay && doubleRelay) ? base * 2 : base;
+      }
+
+      function computeStandingsData() {
+        const grpFilter = document.getElementById('standings-group-filter') ? document.getElementById('standings-group-filter').value : 'all';
+        const genFilter = document.getElementById('standings-gender-filter') ? document.getElementById('standings-gender-filter').value : 'all';
+        const mode = document.getElementById('standings-scoring-mode') ? document.getElementById('standings-scoring-mode').value : 'top8';
+        const sortBy = document.getElementById('standings-sort-mode') ? document.getElementById('standings-sort-mode').value : 'points';
+        const doubleRelay = document.getElementById('standings-double-relay') ? document.getElementById('standings-double-relay').checked : true;
+
+        const filteredEvents = state.events.filter(ev =>
+          (grpFilter === 'all' || ev.ageGroup === grpFilter) &&
+          (genFilter === 'all' || ev.gender === genFilter)
+        );
+
+        const teamsMap = {};
+        const swimmersMap = {};
+        let eventsScored = 0;
+
+        filteredEvents.forEach(ev => {
+          const ranked = computeEventRankedResults(ev.id).filter(r => r.rank !== null);
+          if (ranked.length > 0) eventsScored++;
+          const isRelay = /relay/i.test(ev.name || '') || /relay/i.test(ev.stroke || '');
+
+          ranked.forEach(r => {
+            const pts = getPointsForRank(r.rank, mode, isRelay, doubleRelay);
+            const teamKey = String(r.team || 'Unattached').trim() || 'Unattached';
+            if (!teamsMap[teamKey]) {
+              teamsMap[teamKey] = { team: teamKey, gold: 0, silver: 0, bronze: 0, total: 0, points: 0 };
+            }
+            if (r.rank === 1) { teamsMap[teamKey].gold++; teamsMap[teamKey].total++; }
+            else if (r.rank === 2) { teamsMap[teamKey].silver++; teamsMap[teamKey].total++; }
+            else if (r.rank === 3) { teamsMap[teamKey].bronze++; teamsMap[teamKey].total++; }
+            teamsMap[teamKey].points += pts;
+
+            // Individual Champion excludes relays
+            if (!isRelay) {
+              const swKey = `${String(r.name || '').trim().toLowerCase()}|${teamKey.toLowerCase()}|${ev.gender}`;
+              if (!swimmersMap[swKey]) {
+                swimmersMap[swKey] = {
+                  name: r.name,
+                  team: teamKey,
+                  gender: ev.gender,
+                  group: ev.ageGroup,
+                  gold: 0,
+                  silver: 0,
+                  bronze: 0,
+                  total: 0,
+                  points: 0
+                };
+              }
+              if (r.rank === 1) { swimmersMap[swKey].gold++; swimmersMap[swKey].total++; }
+              else if (r.rank === 2) { swimmersMap[swKey].silver++; swimmersMap[swKey].total++; }
+              else if (r.rank === 3) { swimmersMap[swKey].bronze++; swimmersMap[swKey].total++; }
+              swimmersMap[swKey].points += pts;
+            }
+          });
+        });
+
+        const comparator = (a, b) => {
+          if (sortBy === 'medals') {
+            return (b.gold - a.gold) || (b.silver - a.silver) || (b.bronze - a.bronze) || (b.points - a.points);
+          }
+          return (b.points - a.points) || (b.gold - a.gold) || (b.silver - a.silver) || (b.bronze - a.bronze);
+        };
+
+        const teams = Object.values(teamsMap).sort(comparator);
+        const swimmers = Object.values(swimmersMap).sort(comparator);
+        return { teams, swimmers, eventsScored, totalEvents: filteredEvents.length };
+      }
+
+      function renderStandingsTab() {
+        const teamTbody = document.getElementById('team-tally-tbody');
+        const champTbody = document.getElementById('champ-tbody');
+        if (!teamTbody || !champTbody) return;
+
+        const { teams, swimmers, eventsScored, totalEvents } = computeStandingsData();
+
+        // Update KPI cards
+        document.getElementById('kpi-events-scored').textContent = `${eventsScored} / ${totalEvents}`;
+        if (teams.length > 0) {
+          const topT = teams[0];
+          document.getElementById('kpi-lead-team').textContent = topT.team;
+          document.getElementById('kpi-lead-team-meta').textContent = `${topT.points} pts • 🥇${topT.gold} 🥈${topT.silver} 🥉${topT.bronze}`;
+        } else {
+          document.getElementById('kpi-lead-team').textContent = 'No results yet';
+          document.getElementById('kpi-lead-team-meta').textContent = 'Enter or sync times in Results';
+        }
+
+        const topBoy = swimmers.find(x => x.gender === 'Boys');
+        if (topBoy) {
+          document.getElementById('kpi-best-boy').textContent = topBoy.name;
+          document.getElementById('kpi-best-boy-meta').textContent = `${topBoy.team} • ${topBoy.points} pts • 🥇${topBoy.gold} 🥈${topBoy.silver} 🥉${topBoy.bronze}`;
+        } else {
+          document.getElementById('kpi-best-boy').textContent = '—';
+          document.getElementById('kpi-best-boy-meta').textContent = 'Individual events only';
+        }
+
+        const topGirl = swimmers.find(x => x.gender === 'Girls');
+        if (topGirl) {
+          document.getElementById('kpi-best-girl').textContent = topGirl.name;
+          document.getElementById('kpi-best-girl-meta').textContent = `${topGirl.team} • ${topGirl.points} pts • 🥇${topGirl.gold} 🥈${topGirl.silver} 🥉${topGirl.bronze}`;
+        } else {
+          document.getElementById('kpi-best-girl').textContent = '—';
+          document.getElementById('kpi-best-girl-meta').textContent = 'Individual events only';
+        }
+
+        document.getElementById('team-tally-count').textContent = `${teams.length} team${teams.length === 1 ? '' : 's'}`;
+
+        if (!teams.length) {
+          teamTbody.innerHTML = '<tr><td colspan="7" class="py-10 text-center text-slate-400 text-xs">No timed results yet. Enter times or sync SST files in the Results tab.</td></tr>';
+        } else {
+          teamTbody.innerHTML = teams.map((t, idx) => `
+            <tr class="${idx === 0 ? 'bg-amber-50/60' : 'hover:bg-slate-50'}">
+              <td class="py-2.5 px-3 text-center font-extrabold ${idx < 3 ? 'text-ocean-900' : 'text-slate-600'}">${idx + 1}</td>
+              <td class="py-2.5 px-3 font-bold text-slate-900">${escapeHtml(t.team)}</td>
+              <td class="py-2.5 px-2 text-center font-bold text-amber-700">${t.gold}</td>
+              <td class="py-2.5 px-2 text-center font-bold text-slate-600">${t.silver}</td>
+              <td class="py-2.5 px-2 text-center font-bold text-orange-700">${t.bronze}</td>
+              <td class="py-2.5 px-2 text-center font-semibold text-slate-700">${t.total}</td>
+              <td class="py-2.5 px-3 text-right font-extrabold text-ocean-900">${t.points}</td>
+            </tr>
+          `).join('');
+        }
+
+        const topSwimmers = swimmers.slice(0, 25);
+        document.getElementById('champ-count').textContent = `Top ${topSwimmers.length}`;
+        if (!topSwimmers.length) {
+          champTbody.innerHTML = '<tr><td colspan="7" class="py-10 text-center text-slate-400 text-xs">No individual results yet.</td></tr>';
+        } else {
+          champTbody.innerHTML = topSwimmers.map((sw, idx) => `
+            <tr class="${idx === 0 ? 'bg-amber-50/60' : 'hover:bg-slate-50'}">
+              <td class="py-2.5 px-3 text-center font-extrabold ${idx < 3 ? 'text-ocean-900' : 'text-slate-600'}">${idx + 1}</td>
+              <td class="py-2.5 px-3">
+                <div class="font-bold text-slate-900">${escapeHtml(sw.name)}</div>
+                <div class="text-[10px] text-slate-500">${escapeHtml(sw.gender)} • ${escapeHtml(sw.group)}</div>
+              </td>
+              <td class="py-2.5 px-3 text-slate-700">${escapeHtml(sw.team)}</td>
+              <td class="py-2.5 px-2 text-center font-bold text-amber-700">${sw.gold}</td>
+              <td class="py-2.5 px-2 text-center font-bold text-slate-600">${sw.silver}</td>
+              <td class="py-2.5 px-2 text-center font-bold text-orange-700">${sw.bronze}</td>
+              <td class="py-2.5 px-3 text-right font-extrabold text-ocean-900">${sw.points}</td>
+            </tr>
+          `).join('');
+        }
+        lucide.createIcons();
+      }
+
       // ==================== GENERIC FILE GENERATION ====================
       function buildGenericTextExchange() {
         const m = state.meet;
@@ -2989,7 +3293,7 @@
       }
 
       // ==================== TAB & EVENT HANDLERS ====================
-      const ALL_TABS = ['setup', 'import', 'startlist', 'heatlist', 'results', 'generic', 'users'];
+      const ALL_TABS = ['setup', 'import', 'startlist', 'heatlist', 'results', 'standings', 'generic', 'users'];
 
       function canAccessTab(user, tab) {
         if (!user) return false;
@@ -3026,6 +3330,9 @@
         } else if (tab === 'results') {
           document.getElementById('print-doc-type').textContent = 'OFFICIAL RESULTS';
           renderResultsTab();
+        } else if (tab === 'standings') {
+          document.getElementById('print-doc-type').textContent = 'MEDAL TALLY & STANDINGS';
+          renderStandingsTab();
         } else if (tab === 'generic') {
           renderGenericPreview('txt');
         } else if (tab === 'users') {
@@ -3044,6 +3351,7 @@
         renderStartList();
         renderHeatList();
         renderResultsTab();
+        renderStandingsTab();
         if (activeTab === 'generic') renderGenericPreview('txt');
       }
 
@@ -3847,6 +4155,50 @@
         window.print();
       });
 
+      // Standings / Medal Tally filters & exports
+      ['standings-group-filter', 'standings-gender-filter', 'standings-scoring-mode', 'standings-sort-mode', 'standings-double-relay'].forEach(id => {
+        document.getElementById(id).addEventListener('change', renderStandingsTab);
+      });
+
+      document.getElementById('btn-export-standings-xlsx').addEventListener('click', () => {
+        const { teams, swimmers } = computeStandingsData();
+        if (!teams.length) {
+          toast('No scored results yet to export.', 'warning');
+          return;
+        }
+        const wb = XLSX.utils.book_new();
+        const teamRows = teams.map((t, i) => ({
+          Rank: i + 1,
+          'Team / State': t.team,
+          Gold: t.gold,
+          Silver: t.silver,
+          Bronze: t.bronze,
+          'Total Medals': t.total,
+          Points: t.points
+        }));
+        const champRows = swimmers.map((sw, i) => ({
+          Rank: i + 1,
+          'Swimmer Name': sw.name,
+          Gender: sw.gender,
+          Group: sw.group,
+          'Team / State': sw.team,
+          Gold: sw.gold,
+          Silver: sw.silver,
+          Bronze: sw.bronze,
+          'Total Medals': sw.total,
+          Points: sw.points
+        }));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(teamRows), 'Team Tally');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(champRows), 'Individual Champions');
+        XLSX.writeFile(wb, 'SwimMeet_Medal_Tally_Standings.xlsx');
+        toast('Medal Tally & Standings Excel downloaded!', 'success');
+      });
+
+      document.getElementById('btn-print-standings').addEventListener('click', () => {
+        document.getElementById('print-doc-type').textContent = 'MEDAL TALLY & STANDINGS';
+        window.print();
+      });
+
       // Generic files tab actions
       document.getElementById('btn-export-sst-sch').addEventListener('click', () => {
         if (!state.events.length) {
@@ -3958,7 +4310,7 @@
           role: 'Owner (Full Access)',
           isOwner: true,
           active: true,
-          permissions: { setup: true, import: true, startlist: true, heatlist: true, results: true, generic: true }
+          permissions: { setup: true, import: true, startlist: true, heatlist: true, results: true, standings: true, generic: true }
         };
       }
 
@@ -4005,11 +4357,11 @@
 
       function applyRolePreset(role) {
         const map = {
-          'Volunteer (Check-In)': { setup: false, import: false, startlist: true, heatlist: true, results: false, generic: false },
-          'Marshal / Heat Desk': { setup: false, import: false, startlist: true, heatlist: true, results: false, generic: false },
-          'Entry Operator': { setup: false, import: true, startlist: true, heatlist: false, results: false, generic: false },
-          'Referee': { setup: true, import: false, startlist: true, heatlist: true, results: true, generic: true },
-          'Club Coach': { setup: false, import: true, startlist: true, heatlist: true, results: true, generic: false }
+          'Volunteer (Check-In)': { setup: false, import: false, startlist: true, heatlist: true, results: false, standings: false, generic: false },
+          'Marshal / Heat Desk': { setup: false, import: false, startlist: true, heatlist: true, results: false, standings: false, generic: false },
+          'Entry Operator': { setup: false, import: true, startlist: true, heatlist: false, results: false, standings: false, generic: false },
+          'Referee': { setup: true, import: false, startlist: true, heatlist: true, results: true, standings: true, generic: true },
+          'Club Coach': { setup: false, import: true, startlist: true, heatlist: true, results: true, standings: true, generic: false }
         };
         const p = map[role];
         if (!p) return;
@@ -4018,6 +4370,7 @@
         document.getElementById('perm-startlist').checked = p.startlist;
         document.getElementById('perm-heatlist').checked = p.heatlist;
         document.getElementById('perm-results').checked = Boolean(p.results);
+        document.getElementById('perm-standings').checked = Boolean(p.standings);
         document.getElementById('perm-generic').checked = p.generic;
       }
 
@@ -4025,7 +4378,7 @@
         if (u.isOwner) {
           return '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Full Access (Owner)</span>';
         }
-        const labels = { setup: 'Setup', import: 'Excel', startlist: 'Start List', heatlist: 'Heat List', results: 'Results', generic: 'Generic Files' };
+        const labels = { setup: 'Setup', import: 'Excel', startlist: 'Start List', heatlist: 'Heat List', results: 'Results', standings: 'Medal Tally', generic: 'Generic Files' };
         const items = Object.keys(labels).filter(k => u.permissions && u.permissions[k]);
         if (!items.length) return '<span class="text-slate-400 italic">No tabs allowed</span>';
         return items.map(k => `<span class="inline-block mr-1 mb-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-semibold">${labels[k]}</span>`).join('');
@@ -4203,6 +4556,7 @@ Password: ${u.password}`;
           startlist: document.getElementById('perm-startlist').checked,
           heatlist: document.getElementById('perm-heatlist').checked,
           results: document.getElementById('perm-results').checked,
+          standings: document.getElementById('perm-standings').checked,
           generic: document.getElementById('perm-generic').checked
         };
 
