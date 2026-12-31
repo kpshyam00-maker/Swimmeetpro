@@ -315,35 +315,123 @@
     .table-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
     .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
     .table-scroll::-webkit-scrollbar-track { background: transparent; }
-    /* ==================== LED EXTENDED DISPLAY PODIUM ==================== */
+    /* ==================== LED EXTENDED DISPLAY PODIUM (BROADCAST STYLE) ==================== */
     @keyframes podiumRise {
-      from { transform: translateY(48px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
+      0% { transform: translateY(70px) scale(0.96); opacity: 0; }
+      70% { transform: translateY(-6px) scale(1.01); opacity: 1; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
     }
     @keyframes spotPulse {
-      0%, 100% { opacity: 0.25; }
-      50% { opacity: 0.52; }
+      0%, 100% { opacity: 0.45; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(1.04); }
     }
-    .podium-anim-1 { animation: podiumRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both; }
-    .podium-anim-2 { animation: podiumRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both; }
-    .podium-anim-3 { animation: podiumRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both; }
+    @keyframes beamSweepL {
+      0%, 100% { transform: rotate(-22deg) translateX(-10px); opacity: 0.22; }
+      50% { transform: rotate(-14deg) translateX(20px); opacity: 0.42; }
+    }
+    @keyframes beamSweepR {
+      0%, 100% { transform: rotate(22deg) translateX(10px); opacity: 0.22; }
+      50% { transform: rotate(14deg) translateX(-20px); opacity: 0.42; }
+    }
+    @keyframes crownFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-7px); }
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(-20vh) rotate(0deg); opacity: 0; }
+      12% { opacity: 0.95; }
+      88% { opacity: 0.85; }
+      100% { transform: translateY(110vh) rotate(540deg); opacity: 0; }
+    }
+    @keyframes sheenSlide {
+      0% { transform: translateX(-130%) skewX(-20deg); }
+      55%, 100% { transform: translateX(230%) skewX(-20deg); }
+    }
+    .podium-anim-1 { animation: podiumRise 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.38s both; }
+    .podium-anim-2 { animation: podiumRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both; }
+    .podium-anim-3 { animation: podiumRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.58s both; }
+    .crown-float { animation: crownFloat 3s ease-in-out infinite; }
     .led-spotlight {
       position: absolute;
       inset: 0;
       pointer-events: none;
       background:
-        radial-gradient(ellipse 45% 60% at 50% 0%, rgba(250, 204, 21, 0.24), transparent 70%),
-        radial-gradient(ellipse 35% 50% at 18% 10%, rgba(56, 189, 248, 0.18), transparent 70%),
-        radial-gradient(ellipse 35% 50% at 82% 10%, rgba(251, 146, 60, 0.16), transparent 70%);
-      animation: spotPulse 5s ease-in-out infinite;
+        radial-gradient(ellipse 46% 58% at 50% 4%, rgba(251, 191, 36, 0.30), transparent 68%),
+        radial-gradient(ellipse 38% 55% at 15% 18%, rgba(56, 189, 248, 0.22), transparent 70%),
+        radial-gradient(ellipse 38% 55% at 85% 18%, rgba(249, 115, 22, 0.18), transparent 70%),
+        radial-gradient(ellipse 90% 30% at 50% 100%, rgba(14, 165, 233, 0.25), transparent 70%);
+      animation: spotPulse 5.5s ease-in-out infinite;
     }
-  </style>
+    .led-beam-l, .led-beam-r {
+      position: absolute;
+      top: -25%;
+      width: 24vw;
+      height: 140%;
+      pointer-events: none;
+      filter: blur(22px);
+    }
+    .led-beam-l {
+      left: 8%;
+      background: linear-gradient(180deg, rgba(125, 211, 252, 0.45), transparent 78%);
+      animation: beamSweepL 7s ease-in-out infinite;
+    }
+    .led-beam-r {
+      right: 8%;
+      background: linear-gradient(180deg, rgba(253, 224, 71, 0.38), transparent 78%);
+      animation: beamSweepR 7.8s ease-in-out infinite;
+    }
+    .led-confetti-piece {
+      position: absolute;
+      top: -10px;
+      width: 8px;
+      height: 14px;
+      border-radius: 2px;
+      pointer-events: none;
+      animation: confettiFall linear infinite;
+    }
+    .podium-block {
+      position: relative;
+      overflow: hidden;
+    }
+    .podium-block::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent);
+      animation: sheenSlide 4.5s ease-in-out infinite;
+    }
+    .podium-top-bevel {
+      position: absolute;
+      top: -10px;
+      left: 0;
+      right: 0;
+      height: 12px;
+      border-radius: 6px 6px 0 0;
+      background: rgba(255,255,255,0.35);
+      transform: perspective(180px) rotateX(55deg);
+      transform-origin: bottom center;
+    }
+    .podium-floor-glow {
+      position: absolute;
+      bottom: -8px;
+      left: 10%;
+      right: 10%;
+      height: 18px;
+      border-radius: 9999px;
+      filter: blur(12px);
+      pointer-events: none;
+    }
+    </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 
   <!-- ==================== EXTENDED LED DISPLAY / PODIUM (#display) ==================== -->
   <div id="led-display-view" class="hidden fixed inset-0 z-[100] bg-gradient-to-b from-[#041427] via-[#07264a] to-[#030d1a] text-white flex flex-col overflow-hidden">
     <div class="led-spotlight"></div>
+    <div class="led-beam-l"></div>
+    <div class="led-beam-r"></div>
+    <div id="led-confetti-layer" class="absolute inset-0 pointer-events-none overflow-hidden z-[5]"></div>
     <!-- Subtle hover controls (top-right) -->
     <div class="relative z-20 flex items-center justify-between px-6 py-4 opacity-80 hover:opacity-100 transition">
       <div class="flex items-center gap-2.5">
@@ -503,6 +591,9 @@
           </button>
           <button data-tab="certs" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition text-sky-100 hover:bg-ocean-800">
             <i data-lucide="file-badge" class="w-4 h-4"></i> Certificates
+          </button>
+          <button data-tab="led" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition text-sky-100 hover:bg-ocean-800">
+            <i data-lucide="monitor-up" class="w-4 h-4"></i> LED Display
           </button>
           <button data-tab="generic" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition text-sky-100 hover:bg-ocean-800">
             <i data-lucide="file-output" class="w-4 h-4"></i> Generic Files
@@ -1340,6 +1431,54 @@
       </div>
 
       <div id="certs-preview-container" class="space-y-6"></div>
+    </section>
+
+    <!-- ==================== TAB: LED DISPLAY CONTROLLER ==================== -->
+    <section id="tab-led" class="hidden space-y-5">
+      <!-- Top Broadcast Control Panel -->
+      <div class="bg-gradient-to-r from-[#041427] via-ocean-900 to-amber-900 text-white rounded-2xl p-5 shadow-md border border-amber-500/35 no-print">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="led-tab-status-badge" class="px-2.5 py-0.5 rounded-full bg-white/15 text-emerald-200 border border-emerald-400/35 text-[10px] font-bold uppercase tracking-wider">SST Standby</span>
+              <h2 class="text-lg font-extrabold flex items-center gap-2">
+                <i data-lucide="monitor-up" class="w-5 h-5 text-amber-300"></i> LED Display &amp; Victory Podium Control
+              </h2>
+            </div>
+            <p class="text-xs text-sky-100/85 max-w-2xl">
+              Open the <strong>Extended LED Display</strong> window once and drag it onto your HDMI / LED wall screen (or copy the <code>#display</code> link on a separate LED PC). Trigger any event's <strong>Olympic Victory Podium</strong> live — click <strong>Return to SST</strong> anytime to go back!
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="btn-ledtab-open" type="button" class="px-4 py-2.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold rounded-xl shadow flex items-center gap-1.5 transition">
+              <i data-lucide="external-link" class="w-4 h-4"></i> Open Extended Display
+            </button>
+            <button id="btn-ledtab-copy" type="button" class="px-3.5 py-2.5 bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy #display Link
+            </button>
+            <button id="btn-ledtab-return" type="button" class="px-4 py-2.5 bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold rounded-xl shadow flex items-center gap-1.5 transition">
+              <i data-lucide="undo-2" class="w-4 h-4"></i> Return to SST
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & Search -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center gap-3">
+        <div class="flex-1 min-w-[200px]">
+          <input id="ledtab-search" type="text" placeholder="Search event number, stroke, or swimmer..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+        <select id="ledtab-group-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold bg-white outline-none">
+          <option value="all">All Groups</option>
+        </select>
+        <select id="ledtab-status-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold bg-white outline-none">
+          <option value="scored">Events with Results Only</option>
+          <option value="all">All Events</option>
+        </select>
+      </div>
+
+      <!-- Event Podium Deck -->
+      <div id="ledtab-events-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
     </section>
 
     <!-- ==================== TAB 5: GENERIC FILES ==================== -->
@@ -4045,12 +4184,13 @@
       }
 
       // ==================== TAB & EVENT HANDLERS ====================
-      const ALL_TABS = ['setup', 'import', 'startlist', 'heatlist', 'results', 'standings', 'certs', 'generic', 'users'];
+      const ALL_TABS = ['setup', 'import', 'startlist', 'heatlist', 'results', 'standings', 'certs', 'led', 'generic', 'users'];
 
       function canAccessTab(user, tab) {
         if (!user) return false;
         if (user.isOwner) return true;
         if (tab === 'users') return false;
+        if (tab === 'led') return Boolean(user.permissions && (user.permissions.led || user.permissions.results));
         return Boolean(user.permissions && user.permissions[tab]);
       }
 
@@ -4087,6 +4227,8 @@
           renderStandingsTab();
         } else if (tab === 'certs') {
           renderCertificatesTab();
+        } else if (tab === 'led') {
+          if (typeof renderLedTab === 'function') renderLedTab();
         } else if (tab === 'generic') {
           renderGenericPreview('txt');
         } else if (tab === 'users') {
@@ -6414,6 +6556,16 @@ Password: ${u.password}`;
       }
 
       function updateLedCtrlBadge(payload) {
+        const badge2 = document.getElementById('led-tab-status-badge');
+        if (badge2) {
+          if (payload && payload.mode === 'podium' && payload.eventSnapshot) {
+            badge2.className = 'px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold uppercase tracking-wider animate-pulse';
+            badge2.textContent = `LIVE PODIUM: EV ${payload.eventSnapshot.num}`;
+          } else {
+            badge2.className = 'px-2.5 py-0.5 rounded-full bg-white/15 text-emerald-200 border border-emerald-400/35 text-[10px] font-bold uppercase tracking-wider';
+            badge2.textContent = 'SST Standby';
+          }
+        }
         const badge = document.getElementById('led-ctrl-status');
         if (!badge) return;
         if (payload && payload.mode === 'podium' && payload.eventSnapshot) {
@@ -6505,60 +6657,100 @@ Password: ${u.password}`;
         const meetName = (stateData.eventSnapshot && stateData.eventSnapshot.meetName) || (state.meet && state.meet.name) || 'SwimMeet Pro Championship';
         if (footerMeet) footerMeet.textContent = meetName;
 
+        const confLayer = document.getElementById('led-confetti-layer');
         if (stateData.mode === 'podium' && stateData.eventSnapshot && stateData.eventSnapshot.winners && stateData.eventSnapshot.winners.length) {
           const ev = stateData.eventSnapshot;
-          if (topBadge) topBadge.textContent = '🏆 Official Victory Podium • Live';
+          if (topBadge) topBadge.textContent = '🏆 Official Victory Podium • Live Broadcast';
+          if (confLayer) {
+            const colors = ['#facc15', '#fde047', '#38bdf8', '#e2e8f0', '#fb923c', '#ffffff'];
+            confLayer.innerHTML = Array.from({ length: 28 }).map((_, idx) => {
+              const left = ((idx * 3.7) % 98).toFixed(1);
+              const delay = ((idx * 0.43) % 5).toFixed(2);
+              const dur = (5.5 + (idx % 5) * 0.9).toFixed(2);
+              const col = colors[idx % colors.length];
+              const w = 6 + (idx % 3) * 3;
+              const h = 10 + (idx % 4) * 3;
+              return `<span class="led-confetti-piece" style="left:${left}%; width:${w}px; height:${h}px; background:${col}; animation-duration:${dur}s; animation-delay:${delay}s;"></span>`;
+            }).join('');
+          }
+
           const w1 = ev.winners.find(w => w.rank === 1);
           const w2 = ev.winners.find(w => w.rank === 2);
           const w3 = ev.winners.find(w => w.rank === 3);
 
-          const cardHtml = (w, place, stepClass, barClass, animClass, medal) => {
+          const initials = (nm) => {
+            const parts = String(nm || '?').trim().split(/\s+/);
+            return ((parts[0] || '')[0] || '').toUpperCase() + ((parts[1] || '')[0] || '').toUpperCase();
+          };
+
+          const cardHtml = (w, place, stepClass, gradClass, ringClass, glowColor, animClass, medalLabel, isFirst) => {
             if (!w) {
-              return `<div class="flex flex-col items-center justify-end w-full max-w-sm ${animClass} opacity-30">
-                <div class="w-full ${stepClass} rounded-t-2xl border-t-4 border-white/20 ${barClass} flex items-center justify-center">
-                  <span class="text-5xl font-black text-white/40">${place}</span>
+              return `<div class="relative flex flex-col items-center justify-end w-full max-w-sm ${animClass} opacity-25">
+                <div class="podium-block w-full ${stepClass} rounded-t-2xl border-t-4 border-white/25 ${gradClass} flex flex-col items-center justify-center">
+                  <span class="text-6xl font-black text-white/35">${place}</span>
                 </div>
               </div>`;
             }
-            return `<div class="flex flex-col items-center justify-end w-full max-w-sm ${animClass}">
-              <div class="text-center mb-4 px-2">
-                <div class="text-4xl sm:text-5xl mb-2 drop-shadow-lg">${medal}</div>
-                <div class="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white drop-shadow leading-tight">${escapeHtml(w.name)}</div>
-                <div class="text-sm sm:text-base font-bold uppercase tracking-wider text-sky-200 mt-1">${escapeHtml(w.team || 'Unattached')}</div>
-                ${w.time ? `<div class="inline-block mt-2 px-4 py-1 rounded-full bg-black/45 border border-white/20 font-mono text-xl sm:text-2xl font-extrabold text-amber-300 shadow">${escapeHtml(w.time)}</div>` : ''}
+            const crownHtml = isFirst
+              ? `<div class="crown-float text-3xl sm:text-4xl mb-0.5 drop-shadow-[0_0_16px_rgba(250,204,21,0.9)]">👑</div>`
+              : `<div class="h-7"></div>`;
+            return `<div class="relative flex flex-col items-center justify-end w-full max-w-sm ${animClass}">
+              <!-- Swimmer Card -->
+              <div class="text-center mb-4 px-2 w-full">
+                ${crownHtml}
+                <div class="relative mx-auto ${isFirst ? 'w-20 h-20 sm:w-24 sm:h-24 text-2xl sm:text-3xl' : 'w-16 h-16 sm:w-20 sm:h-20 text-xl sm:text-2xl'} rounded-full flex items-center justify-center font-black tracking-wide text-white shadow-2xl border-4 ${ringClass} mb-2.5"
+                     style="background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.22), rgba(15,23,42,0.88)); box-shadow: 0 0 30px ${glowColor};">
+                  ${escapeHtml(initials(w.name) || place)}
+                  <span class="absolute -bottom-2 -right-1 text-2xl sm:text-3xl drop-shadow">${place === 1 ? '🥇' : place === 2 ? '🥈' : '🥉'}</span>
+                </div>
+                <div class="${isFirst ? 'text-2xl sm:text-4xl' : 'text-xl sm:text-2xl'} font-black uppercase tracking-tight text-white drop-shadow-[0_3px_10px_rgba(0,0,0,0.8)] leading-tight break-words">${escapeHtml(w.name)}</div>
+                <div class="inline-block mt-1.5 px-3 py-0.5 rounded-full bg-white/10 border border-white/20 text-[11px] sm:text-sm font-bold uppercase tracking-widest text-sky-100 backdrop-blur-sm">${escapeHtml(w.team || 'Unattached')}</div>
+                ${w.time ? `<div class="mt-2"><span class="inline-block px-4 py-1 rounded-xl bg-black/65 border-2 ${isFirst ? 'border-amber-400/80 text-amber-300 text-xl sm:text-3xl shadow-[0_0_20px_rgba(251,191,36,0.45)]' : 'border-white/25 text-white text-lg sm:text-2xl'} font-mono font-black tracking-wider">${escapeHtml(w.time)}</span></div>` : ''}
               </div>
-              <div class="w-full ${stepClass} rounded-t-2xl border-t-4 ${barClass} shadow-2xl flex flex-col items-center justify-center">
-                <span class="text-5xl sm:text-7xl font-black text-white/95 drop-shadow">${place}</span>
-                <span class="text-[11px] font-bold uppercase tracking-[0.25em] text-white/80 mt-1">${place === 1 ? 'GOLD' : place === 2 ? 'SILVER' : 'BRONZE'}</span>
+
+              <!-- 3D Metallic Pedestal -->
+              <div class="podium-block w-full ${stepClass} rounded-t-2xl border-t-4 ${gradClass} shadow-[0_20px_50px_rgba(0,0,0,0.65)] flex flex-col items-center justify-center relative">
+                <div class="podium-top-bevel"></div>
+                <span class="${isFirst ? 'text-7xl sm:text-8xl' : 'text-6xl sm:text-7xl'} font-black text-white drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] leading-none">${place}</span>
+                <span class="mt-1 px-3 py-0.5 rounded-full bg-black/25 text-[10px] sm:text-xs font-extrabold uppercase tracking-[0.28em] text-white/95">${medalLabel}</span>
               </div>
+              <div class="podium-floor-glow" style="background:${glowColor};"></div>
             </div>`;
           };
 
           content.innerHTML = `
             <div class="w-full max-w-6xl mx-auto flex flex-col h-full justify-between items-center">
-              <div class="text-center mt-2 mb-6">
-                <div class="inline-block px-4 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs sm:text-sm font-extrabold uppercase tracking-[0.22em]">
-                  Event ${ev.num} • ${escapeHtml(ev.ageGroup || '')}
+              <!-- Broadcast Event Header -->
+              <div class="text-center mt-1 mb-4">
+                <div class="inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-white/10 border border-amber-300/45 backdrop-blur-md text-amber-200 text-xs sm:text-sm font-extrabold uppercase tracking-[0.25em] shadow-lg">
+                  <span>Event ${ev.num}</span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
+                  <span>${escapeHtml(ev.ageGroup || 'Open')}</span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
+                  <span class="text-white">Official Results</span>
                 </div>
-                <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black uppercase tracking-tight text-white mt-3 drop-shadow-xl">
+                <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-white via-sky-50 to-amber-200 mt-3 drop-shadow-[0_4px_18px_rgba(0,0,0,0.65)]">
                   ${escapeHtml(ev.gender)} ${escapeHtml(ev.name)}
                 </h1>
+                <div class="mx-auto mt-2.5 h-1 w-40 rounded-full bg-gradient-to-r from-transparent via-amber-400 to-transparent opacity-90"></div>
               </div>
 
-              <div class="w-full grid grid-cols-3 gap-4 sm:gap-8 items-end justify-items-center mt-auto pt-4">
-                ${cardHtml(w2, 2, 'h-36 sm:h-48', 'bg-gradient-to-b from-slate-300 to-slate-600 border-slate-100', 'podium-anim-2', '🥈')}
-                ${cardHtml(w1, 1, 'h-52 sm:h-68', 'bg-gradient-to-b from-amber-300 via-amber-500 to-amber-700 border-yellow-100', 'podium-anim-1', '🥇')}
-                ${cardHtml(w3, 3, 'h-28 sm:h-36', 'bg-gradient-to-b from-orange-400 to-orange-800 border-orange-200', 'podium-anim-3', '🥉')}
+              <!-- 3-Step Championship Podium -->
+              <div class="w-full grid grid-cols-3 gap-4 sm:gap-8 items-end justify-items-center mt-auto pt-2 pb-1">
+                ${cardHtml(w2, 2, 'h-36 sm:h-48', 'bg-gradient-to-b from-slate-200 via-slate-400 to-slate-700 border-white', 'border-slate-200', 'rgba(203,213,225,0.55)', 'podium-anim-2', 'SILVER', false)}
+                ${cardHtml(w1, 1, 'h-52 sm:h-68', 'bg-gradient-to-b from-yellow-300 via-amber-500 to-amber-800 border-yellow-100', 'border-amber-300', 'rgba(251,191,36,0.72)', 'podium-anim-1', 'CHAMPION', true)}
+                ${cardHtml(w3, 3, 'h-28 sm:h-36', 'bg-gradient-to-b from-orange-300 via-orange-500 to-orange-900 border-orange-200', 'border-orange-300', 'rgba(251,146,60,0.55)', 'podium-anim-3', 'BRONZE', false)}
               </div>
             </div>`;
         } else {
+          if (confLayer) confLayer.innerHTML = '';
           if (topBadge) topBadge.textContent = 'SwimMeet Pro • SST Standby';
           content.innerHTML = `
             <div class="text-center space-y-4">
-              <div class="w-20 h-20 rounded-3xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center mx-auto text-4xl shadow-2xl">🏊</div>
-              <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white">${escapeHtml(meetName)}</h1>
+              <div class="w-24 h-24 rounded-3xl bg-sky-500/20 border-2 border-sky-400/50 flex items-center justify-center mx-auto text-5xl shadow-[0_0_40px_rgba(56,189,248,0.35)]">🏊</div>
+              <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-white to-sky-200">${escapeHtml(meetName)}</h1>
               <p class="text-base sm:text-xl text-sky-200/90 font-semibold">${escapeHtml((state.meet && state.meet.venue) || 'Aquatic Complex')}</p>
-              <div class="inline-flex items-center gap-2 mt-4 px-5 py-2 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-sm font-bold tracking-wider uppercase">
+              <div class="inline-flex items-center gap-2.5 mt-4 px-6 py-2.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-sm font-extrabold tracking-widest uppercase shadow-lg">
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> Ready — SST Live Timing Display
               </div>
               <p class="text-xs text-slate-400 mt-4">Waiting for official Victory Podium trigger from Meet Control...</p>
@@ -6566,7 +6758,7 @@ Password: ${u.password}`;
         }
       }
 
-      function enterLedDisplayMode() {
+            function enterLedDisplayMode() {
         document.getElementById('auth-screen').classList.add('hidden');
         document.getElementById('app-shell').classList.add('hidden');
         const pub = document.getElementById('public-portal');
@@ -6650,6 +6842,97 @@ Password: ${u.password}`;
       }
 
       updateLedCtrlBadge(loadLedState());
+
+      function renderLedTab() {
+        const grid = document.getElementById('ledtab-events-grid');
+        const grpSel = document.getElementById('ledtab-group-filter');
+        if (!grid) return;
+
+        // Populate group filter once/sync
+        if (grpSel) {
+          const curVal = grpSel.value || 'all';
+          const groups = [...new Set(state.events.map(e => e.ageGroup).filter(Boolean))];
+          grpSel.innerHTML = '<option value="all">All Groups</option>' + groups.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+          grpSel.value = groups.includes(curVal) ? curVal : 'all';
+        }
+
+        const q = ((document.getElementById('ledtab-search') || {}).value || '').trim().toLowerCase();
+        const grp = grpSel ? grpSel.value : 'all';
+        const stFilter = (document.getElementById('ledtab-status-filter') || {}).value || 'scored';
+        const ledNow = loadLedState();
+        updateLedCtrlBadge(ledNow);
+
+        const cards = [...state.events]
+          .sort((a, b) => a.num - b.num)
+          .map(ev => ({ ev, winners: computeEventRankedResults(ev.id).filter(r => r.rank !== null && r.rank <= 3) }))
+          .filter(({ ev, winners }) => {
+            if (grp !== 'all' && ev.ageGroup !== grp) return false;
+            if (stFilter === 'scored' && winners.length === 0) return false;
+            if (q) {
+              const hay = `${ev.num} ${ev.name} ${ev.gender} ${ev.ageGroup} ${winners.map(w => w.name + ' ' + (w.team || '')).join(' ')}`.toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          });
+
+        if (!cards.length) {
+          grid.innerHTML = `<div class="md:col-span-2 xl:col-span-3 bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400 text-sm">No events match your filter yet. Enter results in <strong>Results</strong> or switch filter to <strong>All Events</strong>.</div>`;
+          return;
+        }
+
+        grid.innerHTML = cards.map(({ ev, winners }) => {
+          const isLive = ledNow && ledNow.mode === 'podium' && ledNow.eventId === ev.id;
+          const medalRows = [1, 2, 3].map(pos => {
+            const w = winners.find(x => x.rank === pos);
+            const m = pos === 1 ? '🥇' : pos === 2 ? '🥈' : '🥉';
+            if (!w) {
+              return `<div class="flex items-center justify-between text-xs text-slate-400 py-1 border-b border-slate-100 last:border-0"><span>${m} —</span><span>No time yet</span></div>`;
+            }
+            return `<div class="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 last:border-0">
+              <div class="truncate">
+                <span class="mr-1">${m}</span>
+                <span class="font-bold text-slate-900">${escapeHtml(w.name)}</span>
+                <span class="text-[10px] text-slate-500 ml-1">${escapeHtml(w.team || '')}</span>
+              </div>
+              <span class="font-mono font-bold text-ocean-800 shrink-0">${escapeHtml(w.finalTime || '')}</span>
+            </div>`;
+          }).join('');
+
+          return `
+            <div class="bg-white rounded-2xl border ${isLive ? 'border-amber-400 ring-2 ring-amber-300/60' : 'border-slate-200'} shadow-sm overflow-hidden flex flex-col">
+              <div class="px-4 py-3 ${isLive ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950' : 'bg-ocean-900 text-white'} flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[10px] font-bold uppercase tracking-wider ${isLive ? 'text-slate-900' : 'text-sky-300'}">Event ${ev.num} • ${escapeHtml(ev.ageGroup || '')}</div>
+                  <div class="text-sm font-extrabold truncate">${escapeHtml(ev.gender)} ${escapeHtml(ev.name)}</div>
+                </div>
+                ${isLive ? `<span class="px-2 py-0.5 rounded-full bg-slate-950 text-amber-300 text-[10px] font-black uppercase animate-pulse shrink-0">LIVE</span>` : ''}
+              </div>
+              <div class="p-4 flex-1">${medalRows}</div>
+              <div class="px-4 pb-4 flex items-center gap-2">
+                <button type="button" data-podium-ev="${ev.id}" ${winners.length === 0 ? 'disabled' : ''} class="flex-1 py-2 rounded-xl ${winners.length === 0 ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-amber-500 hover:bg-amber-600 text-slate-950'} text-xs font-extrabold shadow-sm transition">
+                  🏆 Send Podium to LED
+                </button>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      const btnLtOpen = document.getElementById('btn-ledtab-open');
+      if (btnLtOpen) btnLtOpen.addEventListener('click', openLedDisplayWindow);
+      const btnLtRet = document.getElementById('btn-ledtab-return');
+      if (btnLtRet) btnLtRet.addEventListener('click', () => { returnLedToSST(); renderLedTab(); });
+      const btnLtCopy = document.getElementById('btn-ledtab-copy');
+      if (btnLtCopy) btnLtCopy.addEventListener('click', () => {
+        const url = location.href.split('#')[0] + '#display';
+        navigator.clipboard?.writeText(url).then(() => toast('#display link copied!', 'success')).catch(() => toast(url, 'info'));
+      });
+      ['ledtab-search', 'ledtab-group-filter', 'ledtab-status-filter'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', renderLedTab);
+          el.addEventListener('change', renderLedTab);
+        }
+      });
 
       // Check #display route immediately
       if (location.hash === '#display') {
