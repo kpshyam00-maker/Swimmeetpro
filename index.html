@@ -387,7 +387,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Swimmer Name *</label>
               <select id="map-name" class="map-select w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white"></select>
@@ -395,6 +395,10 @@
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Event # or Name *</label>
               <select id="map-event" class="map-select w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Group / Category</label>
+              <select id="map-agegroup" class="map-select w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white"></select>
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Team / Club</label>
@@ -420,7 +424,7 @@
               <span id="import-matched-badge" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">0 Matched</span>
               <span id="import-unmatched-badge" class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">0 Unmatched</span>
               <label class="inline-flex items-center gap-1.5 text-slate-600 font-medium ml-2 cursor-pointer">
-                <input id="import-auto-create-events" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                <input id="import-auto-create-events" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
                 Auto-create missing events
               </label>
             </div>
@@ -1191,7 +1195,65 @@
           .trim();
       }
 
-      function matchEventForRow(rawEvent, rawGender) {
+      function extractGroupKey(text) {
+        const t = String(text || '').toLowerCase().trim();
+        if (!t) return '';
+        const gMatch = t.match(/(?:group|grp|g)\s*[-.]?\s*(iv|iii|ii|i|v|1|2|3|4|5)/i);
+        if (gMatch) {
+          const roman = { '1': 'i', '2': 'ii', '3': 'iii', '4': 'iv', '5': 'v' };
+          return 'group-' + (roman[gMatch[1].toLowerCase()] || gMatch[1].toLowerCase());
+        }
+        const uMatch = t.match(/(?:u|under)\s*[-.]?\s*(\d{1,2})/i);
+        if (uMatch) return 'u-' + uMatch[1];
+        const rMatch = t.match(/(\d{1,2})\s*[-–to]+\s*(\d{1,2})/i);
+        if (rMatch) return `range-${rMatch[1]}-${rMatch[2]}`;
+        if (/open|senior|sr/i.test(t)) return 'open';
+        return '';
+      }
+
+      function ageFitsEventGroup(ageVal, evAgeGroup) {
+        const age = parseInt(ageVal, 10);
+        if (Number.isNaN(age)) return false;
+        const g = String(evAgeGroup || '');
+        const r = g.match(/(\d{1,2})\s*[-–]\s*(\d{1,2})/);
+        if (r) {
+          return age >= parseInt(r[1], 10) && age <= parseInt(r[2], 10);
+        }
+        const u = g.match(/(?:u|under)\s*[-.]?\s*(\d{1,2})/i);
+        if (u) return age <= parseInt(u[1], 10);
+        return false;
+      }
+
+      function parseEventDetails(rawEvent, rawGender, rawAgeGroup) {
+        const sText = String(rawEvent || '').trim();
+        const distMatch = sText.match(/(25|50|100|200|400|800|1500)/);
+        const distance = distMatch ? parseInt(distMatch[1], 10) : 50;
+        const norm = normalizeText(sText);
+        let stroke = 'Freestyle';
+        if (norm.includes('backstroke')) stroke = 'Backstroke';
+        else if (norm.includes('breaststroke')) stroke = 'Breaststroke';
+        else if (norm.includes('butterfly')) stroke = 'Butterfly';
+        else if (/im/.test(norm)) stroke = 'IM';
+        else if (norm.includes('freestyle')) stroke = 'Freestyle';
+        else stroke = sText.replace(/(25|50|100|200|400|800|1500)m?/gi, '').trim() || 'Freestyle';
+
+        let gender = 'Boys';
+        const gNorm = normalizeText(rawGender);
+        if (/^f|girl|women/.test(gNorm) || /girls|women|female/.test(norm)) gender = 'Girls';
+        else if (/mixed/.test(norm)) gender = 'Mixed';
+
+        const ageGroup = String(rawAgeGroup || '').trim() || (() => {
+          const gk = extractGroupKey(sText);
+          if (gk.startsWith('group-')) return 'Group ' + gk.replace('group-', '').toUpperCase();
+          if (gk.startsWith('u-')) return 'U-' + gk.replace('u-', '');
+          if (gk.startsWith('range-')) return gk.replace('range-', '');
+          return 'Open';
+        })();
+
+        return { distance, stroke, gender, ageGroup, name: `${distance}m ${stroke}` };
+      }
+
+      function matchEventForRow(rawEvent, rawGender, rawAge, rawAgeGroup) {
         if (!rawEvent && rawEvent !== 0) return null;
         const rawStr = String(rawEvent).trim();
         if (!rawStr) return null;
@@ -1204,7 +1266,7 @@
           if (found) return found;
         }
 
-        // 2) Check leading number like "1 - Boys 50m Free"
+        // 2) Leading number like "1 - Boys 50m Free"
         const leadNum = rawStr.match(/^(?:ev(?:ent)?\s*)?0*(\d+)\s*[-:.)]/i);
         if (leadNum) {
           const n = parseInt(leadNum[1], 10);
@@ -1212,9 +1274,11 @@
           if (found) return found;
         }
 
-        // 3) Fuzzy match by distance + stroke + gender
+        // 3) Smart multi-factor match: Distance + Stroke + Gender + Age Group / Age Range
         const norm = normalizeText(rawStr);
         const normGender = normalizeText(rawGender);
+        const rowGroupKey = extractGroupKey(rawAgeGroup) || extractGroupKey(rawStr);
+
         let best = null;
         let bestScore = 0;
 
@@ -1223,21 +1287,37 @@
           const evDist = String(ev.distance);
           const evStroke = normalizeText(ev.stroke);
           const evGender = normalizeText(ev.gender);
+          const evGroupKey = extractGroupKey(ev.ageGroup);
 
-          if (norm.includes(evDist)) score += 3;
-          if (evStroke && norm.includes(evStroke)) score += 4;
-          if (evGender && (norm.includes(evGender) || (normGender && (
-            (normGender.startsWith('m') && evGender === 'boys') ||
-            (normGender.startsWith('f') && evGender === 'girls') ||
-            (normGender.includes(evGender))
-          )))) {
-            score += 2;
+          const distHit = new RegExp(`\b${evDist}\b`).test(norm);
+          const strokeHit = evStroke && norm.includes(evStroke);
+          if (!distHit || !strokeHit) return; // Require exact distance + stroke to prevent cross-event mistakes
+
+          score += 6; // Distance + Stroke confirmed
+
+          const rowIsFemale = /^f|girl|women/.test(normGender) || /girls|women/.test(norm);
+          const rowIsMale = /^m|boy|men/.test(normGender) || /boys|men/.test(norm);
+          if (evGender === 'girls' && rowIsFemale) score += 4;
+          else if (evGender === 'boys' && rowIsMale) score += 4;
+          else if (evGender === 'mixed') score += 2;
+          else if ((evGender === 'girls' && rowIsMale) || (evGender === 'boys' && rowIsFemale)) {
+            return; // Never cross-route Boys into Girls or vice versa
           }
-          // Prefer exact age group hint match if present
-          const evAgeNorm = normalizeText(ev.ageGroup);
-          if (evAgeNorm && evAgeNorm !== 'open' && norm.includes(evAgeNorm)) score += 1;
 
-          if (score > bestScore && score >= 6) {
+          // Exact group key match (e.g., Group II == Group II)
+          if (rowGroupKey && evGroupKey && rowGroupKey === evGroupKey) {
+            score += 5;
+          } else if (rowGroupKey && evGroupKey && rowGroupKey !== 'open' && evGroupKey !== 'open' && rowGroupKey !== evGroupKey) {
+            // Different specific age groups: do NOT misroute into wrong group event!
+            return;
+          } else if (ageFitsEventGroup(rawAge, ev.ageGroup)) {
+            // Numeric age falls inside event's age group range (e.g. age 13 -> Group II (12-14))
+            score += 4;
+          } else if (evGroupKey === 'open') {
+            score += 1; // Slight fallback preference for Open when no specific group matches
+          }
+
+          if (score > bestScore) {
             bestScore = score;
             best = ev;
           }
@@ -1773,21 +1853,23 @@
         const optHtml = '<option value="">-- Not mapped --</option>' +
           headers.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join('');
 
-        ['map-name', 'map-event', 'map-team', 'map-gender', 'map-age', 'map-time'].forEach(id => {
+        ['map-name', 'map-event', 'map-agegroup', 'map-team', 'map-gender', 'map-age', 'map-time'].forEach(id => {
           document.getElementById(id).innerHTML = optHtml;
         });
 
         document.getElementById('map-name').value = guessHeader(headers, [/swimmer/, /athlete/, /^name$/, /full.?name/, /participant/]);
         document.getElementById('map-event').value = guessHeader(headers, [/event\s*#|ev\s*#/, /event\s*code/, /event\s*name/, /^event$/i, /race/]);
+        document.getElementById('map-agegroup').value = guessHeader(headers, [/age\s*group/, /^group$/i, /category/, /division/, /^class$/i]);
         document.getElementById('map-team').value = guessHeader(headers, [/team/, /club/, /school/, /academy/, /org/]);
         document.getElementById('map-gender').value = guessHeader(headers, [/gender/, /^sex$/, /^m\/f$/]);
-        document.getElementById('map-age').value = guessHeader(headers, [/^age$/, /dob/, /age\s*group/]);
+        document.getElementById('map-age').value = guessHeader(headers, [/^age$/i, /dob/]);
         document.getElementById('map-time').value = guessHeader(headers, [/seed/, /entry\s*time/, /^time$/, /pb/, /best/]);
       }
 
       function recomputeImportPreview() {
         const colName = document.getElementById('map-name').value;
         const colEvent = document.getElementById('map-event').value;
+        const colAgeGroup = document.getElementById('map-agegroup').value;
         const colTeam = document.getElementById('map-team').value;
         const colGender = document.getElementById('map-gender').value;
         const colAge = document.getElementById('map-age').value;
@@ -1797,13 +1879,14 @@
           .map((row, idx) => {
             const name = colName ? String(row[colName] ?? '').trim() : '';
             const rawEvent = colEvent ? String(row[colEvent] ?? '').trim() : '';
+            const rawAgeGroup = colAgeGroup ? String(row[colAgeGroup] ?? '').trim() : '';
             const team = colTeam ? String(row[colTeam] ?? '').trim() : '';
             const genderRaw = colGender ? String(row[colGender] ?? '').trim() : '';
             const age = colAge ? String(row[colAge] ?? '').trim() : '';
             const seedTime = colTime ? String(row[colTime] ?? '').trim() : 'NT';
 
             if (!name && !rawEvent) return null;
-            const matched = matchEventForRow(rawEvent, genderRaw);
+            const matched = matchEventForRow(rawEvent, genderRaw, age, rawAgeGroup);
             let gender = 'M';
             if (/^f|girl|women/i.test(genderRaw)) gender = 'F';
             else if (/^m|boy|men/i.test(genderRaw)) gender = 'M';
@@ -1815,6 +1898,7 @@
               team: team || 'Unattached',
               gender,
               age: age ? parseInt(age, 10) || age : '',
+              rawAgeGroup,
               rawEvent,
               seedTime: seedTime || 'NT',
               matchedEventId: matched ? matched.id : ''
@@ -2126,19 +2210,26 @@
           let targetEventId = r.matchedEventId;
 
           if (!targetEventId && autoCreate && r.rawEvent) {
-            const nextNum = state.events.length ? Math.max(...state.events.map(e => Number(e.num))) + 1 : 1;
-            const newEv = {
-              id: uid('ev'),
-              num: nextNum,
-              name: r.rawEvent,
-              gender: r.gender === 'F' ? 'Girls' : 'Boys',
-              ageGroup: 'Open',
-              distance: parseInt((r.rawEvent.match(/\d+/) || [50])[0], 10),
-              stroke: r.rawEvent
-            };
-            state.events.push(newEv);
-            targetEventId = newEv.id;
-            createdEvents++;
+            // Re-check in case an earlier row in this same import just created the matching event
+            const existingNow = matchEventForRow(r.rawEvent, r.gender, r.age, r.rawAgeGroup);
+            if (existingNow) {
+              targetEventId = existingNow.id;
+            } else {
+              const details = parseEventDetails(r.rawEvent, r.gender, r.rawAgeGroup);
+              const nextNum = state.events.length ? Math.max(...state.events.map(e => Number(e.num))) + 1 : 1;
+              const newEv = {
+                id: uid('ev'),
+                num: nextNum,
+                name: details.name,
+                gender: details.gender,
+                ageGroup: details.ageGroup,
+                distance: details.distance,
+                stroke: details.stroke
+              };
+              state.events.push(newEv);
+              targetEventId = newEv.id;
+              createdEvents++;
+            }
           }
 
           if (targetEventId) {
