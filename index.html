@@ -71,16 +71,20 @@
     /* Official 2-Column Side-by-Side Heat Sheet Layout */
     #heatlist-print-2col { display: none; background: #ffffff; color: #000000; }
     .hs2-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      column-gap: 24px;
-      row-gap: 18px;
-      align-items: start;
+      column-count: 2;
+      column-gap: 20px;
+      column-fill: balance;
     }
-    .hs2-event { break-inside: avoid-page; page-break-inside: avoid; }
+    .hs2-event {
+      break-inside: avoid;
+      page-break-inside: avoid;
+      display: inline-block;
+      width: 100%;
+      margin-bottom: 12px;
+    }
     .hs2-ev-title { font-size: 11px; font-weight: 800; color: #000; letter-spacing: -0.01em; line-height: 1.25; }
     .hs2-ev-sub { font-size: 9px; color: #222; margin: 2px 0 8px 0; }
-    .hs2-heat { margin-bottom: 11px; break-inside: avoid; page-break-inside: avoid; }
+    .hs2-heat { margin-bottom: 7px; break-inside: avoid; page-break-inside: avoid; }
     .hs2-heat-bar {
       display: flex;
       justify-content: space-between;
@@ -703,7 +707,7 @@
       </div>
 
       <!-- Heat Sheets Container -->
-      <div id="heatlist-container" class="space-y-6"></div>
+      <div id="heatlist-container" class="space-y-4"></div>
       <div id="heatlist-print-2col"></div>
     </section>
 
@@ -2053,7 +2057,7 @@
           ` : '';
 
           return `
-            <div class="space-y-3 ${evIdx > 0 && evFilter === 'all' ? 'print-page-break' : ''}">
+            <div class="space-y-3">
               <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 border-b-2 border-ocean-600 pb-2">
                 <div>
                   <h3 class="text-base font-extrabold text-ocean-900">Event ${ev.num} — ${escapeHtml(ev.gender)} ${escapeHtml(ev.name)}</h3>
