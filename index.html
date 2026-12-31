@@ -315,9 +315,60 @@
     .table-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
     .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
     .table-scroll::-webkit-scrollbar-track { background: transparent; }
+    /* ==================== LED EXTENDED DISPLAY PODIUM ==================== */
+    @keyframes podiumRise {
+      from { transform: translateY(48px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes spotPulse {
+      0%, 100% { opacity: 0.25; }
+      50% { opacity: 0.52; }
+    }
+    .podium-anim-1 { animation: podiumRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both; }
+    .podium-anim-2 { animation: podiumRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both; }
+    .podium-anim-3 { animation: podiumRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both; }
+    .led-spotlight {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 45% 60% at 50% 0%, rgba(250, 204, 21, 0.24), transparent 70%),
+        radial-gradient(ellipse 35% 50% at 18% 10%, rgba(56, 189, 248, 0.18), transparent 70%),
+        radial-gradient(ellipse 35% 50% at 82% 10%, rgba(251, 146, 60, 0.16), transparent 70%);
+      animation: spotPulse 5s ease-in-out infinite;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- ==================== EXTENDED LED DISPLAY / PODIUM (#display) ==================== -->
+  <div id="led-display-view" class="hidden fixed inset-0 z-[100] bg-gradient-to-b from-[#041427] via-[#07264a] to-[#030d1a] text-white flex flex-col overflow-hidden">
+    <div class="led-spotlight"></div>
+    <!-- Subtle hover controls (top-right) -->
+    <div class="relative z-20 flex items-center justify-between px-6 py-4 opacity-80 hover:opacity-100 transition">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="led-top-badge" class="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-200">SwimMeet Pro • LED Display</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-led-fullscreen" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-[11px] font-bold transition">
+          ⛶ Fullscreen
+        </button>
+        <button id="btn-led-return-self" type="button" class="px-3 py-1.5 rounded-lg bg-rose-500/25 hover:bg-rose-500/45 border border-rose-400/40 text-rose-100 text-[11px] font-bold transition">
+          ↩ Return to SST
+        </button>
+      </div>
+    </div>
+
+    <!-- Dynamic Podium / Standby Canvas -->
+    <div id="led-display-content" class="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pb-8"></div>
+
+    <!-- Bottom ticker -->
+    <div class="relative z-10 px-6 py-3 bg-black/30 border-t border-white/10 flex items-center justify-between text-xs text-sky-200/80">
+      <span id="led-footer-meet" class="font-bold tracking-wide">SwimMeet Pro Championship</span>
+      <span id="led-footer-clock" class="font-mono font-bold text-white">--:--:--</span>
+    </div>
+  </div>
 
   <!-- ==================== LOGIN / SIGN UP SCREEN ==================== -->
   <div id="auth-screen" class="min-h-screen bg-gradient-to-br from-ocean-900 via-ocean-800 to-sky-700 flex items-center justify-center p-4">
@@ -1015,6 +1066,34 @@
       </div>
 
       <!-- Ranked Results Container -->
+            <!-- Extended LED Display & Podium Controller -->
+      <div class="bg-gradient-to-r from-slate-900 via-ocean-900 to-amber-900 text-white rounded-2xl p-4 shadow-md border border-amber-500/30 no-print">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div class="space-y-0.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="led-ctrl-status" class="px-2.5 py-0.5 rounded-full bg-white/15 text-amber-200 border border-amber-400/30 text-[10px] font-bold uppercase tracking-wider">SST Standby</span>
+              <h3 class="text-sm font-extrabold flex items-center gap-1.5">
+                <i data-lucide="monitor-up" class="w-4 h-4 text-amber-300"></i> Extended LED Display — Podium Mode
+              </h3>
+            </div>
+            <p class="text-[11px] text-sky-100/85">
+              Click <strong>Open LED Display</strong> once &amp; drag it to your extended HDMI/LED wall (or open <code>#display</code> on the LED PC). Click <strong>Podium</strong> on any event to display 1st/2nd/3rd live — click <strong>Return to SST</strong> when finished!
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="btn-led-open" type="button" class="px-3.5 py-2 bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold rounded-xl shadow flex items-center gap-1.5 transition">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Open LED Display
+            </button>
+            <button id="btn-led-show-selected" type="button" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold rounded-xl shadow flex items-center gap-1.5 transition">
+              <i data-lucide="trophy" class="w-3.5 h-3.5"></i> Show Podium
+            </button>
+            <button id="btn-led-return-sst" type="button" class="px-3.5 py-2 bg-rose-500/85 hover:bg-rose-600 text-white text-xs font-bold rounded-xl shadow flex items-center gap-1.5 transition">
+              <i data-lucide="undo-2" class="w-3.5 h-3.5"></i> Return to SST
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div id="results-container" class="space-y-6"></div>
     </section>
 
@@ -2905,9 +2984,14 @@
                   <h3 class="text-sm font-bold">Event ${ev.num} — ${escapeHtml(ev.gender)} ${escapeHtml(ev.name)}</h3>
                   <p class="text-[11px] text-slate-300">${escapeHtml(ev.ageGroup)} • ${escapeHtml(state.meet.course)}</p>
                 </div>
-                <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
-                  ${timedCount} / ${rows.length} Timed
-                </span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" data-podium-ev="${ev.id}" class="no-print px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold flex items-center gap-1 shadow-sm transition">
+                    🏆 Podium
+                  </button>
+                  <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+                    ${timedCount} / ${rows.length} Timed
+                  </span>
+                </div>
               </div>
               <div class="overflow-x-auto table-scroll">
                 <table class="w-full text-left text-xs">
@@ -5438,6 +5522,7 @@ Password: ${u.password}`;
       }
 
       function applySessionUI(user) {
+        if (location.hash === '#display') return;
         const authScreen = document.getElementById('auth-screen');
         const appShell = document.getElementById('app-shell');
         if (user) {
@@ -6063,6 +6148,15 @@ Password: ${u.password}`;
                 }
               }
             )
+            .on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table: 'meet_sync', filter: `id=eq.${cfg.roomId}__led_display` },
+              (payload) => {
+                if (payload && payload.new && payload.new.meet_data) {
+                  applyLedDisplayState(payload.new.meet_data);
+                }
+              }
+            )
             .subscribe((status) => {
               if (status === 'SUBSCRIBED') {
                 updateCloudUI('live', 'Live Cloud');
@@ -6267,9 +6361,304 @@ Password: ${u.password}`;
 
       renderLoginHistory();
 
+      // ==================== EXTENDED LED DISPLAY & PODIUM ENGINE ====================
+      const LED_STATE_KEY = 'swimmeet_pro_led_display_v1';
+      let ledPopupRef = null;
+      let ledBroadcast = null;
+      try {
+        if ('BroadcastChannel' in window) {
+          ledBroadcast = new BroadcastChannel('swimmeet_led_channel');
+          ledBroadcast.onmessage = (e) => {
+            if (e && e.data && e.data.type === 'LED_STATE') {
+              applyLedDisplayState(e.data.payload);
+            }
+          };
+        }
+      } catch (e) {}
+
+      function loadLedState() {
+        try {
+          const raw = localStorage.getItem(LED_STATE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return { mode: 'sst', eventId: null, eventSnapshot: null, updatedAt: '' };
+      }
+
+      function saveAndBroadcastLedState(payload, pushCloud = true) {
+        try { localStorage.setItem(LED_STATE_KEY, JSON.stringify(payload)); } catch (e) {}
+        if (ledBroadcast) {
+          try { ledBroadcast.postMessage({ type: 'LED_STATE', payload }); } catch (e) {}
+        }
+        updateLedCtrlBadge(payload);
+        // Also update current window if #display is open right here
+        if (location.hash === '#display') {
+          renderLedDisplayScreen(payload);
+        }
+        if (pushCloud && supaClient) {
+          const cfg = loadCloudCfg();
+          supaClient.from('meet_sync').upsert({
+            id: cfg.roomId + '__led_display',
+            meet_data: payload,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'id' }).then(() => {}).catch(err => console.error('LED cloud push err:', err));
+        }
+      }
+
+      function applyLedDisplayState(payload) {
+        if (!payload || !payload.mode) return;
+        try { localStorage.setItem(LED_STATE_KEY, JSON.stringify(payload)); } catch (e) {}
+        updateLedCtrlBadge(payload);
+        if (location.hash === '#display') {
+          renderLedDisplayScreen(payload);
+        }
+      }
+
+      function updateLedCtrlBadge(payload) {
+        const badge = document.getElementById('led-ctrl-status');
+        if (!badge) return;
+        if (payload && payload.mode === 'podium' && payload.eventSnapshot) {
+          badge.className = 'px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold uppercase tracking-wider animate-pulse';
+          badge.textContent = `LIVE PODIUM: EV ${payload.eventSnapshot.num}`;
+        } else {
+          badge.className = 'px-2.5 py-0.5 rounded-full bg-white/15 text-emerald-200 border border-emerald-400/30 text-[10px] font-bold uppercase tracking-wider';
+          badge.textContent = 'SST Standby';
+        }
+      }
+
+      function buildEventPodiumSnapshot(eventId) {
+        const ev = state.events.find(e => e.id === eventId);
+        if (!ev) return null;
+        const ranked = computeEventRankedResults(ev.id).filter(r => r.rank !== null && r.rank <= 3);
+        return {
+          meetName: state.meet.name || 'SwimMeet Pro Championship',
+          venue: state.meet.venue || '',
+          course: state.meet.course || '',
+          num: ev.num,
+          name: ev.name,
+          gender: ev.gender,
+          ageGroup: ev.ageGroup,
+          winners: ranked.map(w => ({
+            rank: w.rank,
+            name: w.name || '',
+            team: w.team || '',
+            time: w.finalTime || ''
+          }))
+        };
+      }
+
+      function openLedDisplayWindow() {
+        const url = location.href.split('#')[0] + '#display';
+        ledPopupRef = window.open(url, 'SwimMeetLEDDisplay', 'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no');
+        if (!ledPopupRef) {
+          toast('Popup blocked! Allow popups for this site or open #display on your extended screen.', 'warning');
+          return null;
+        }
+        toast('LED Display window opened! Drag it to your extended HDMI / LED screen and press Fullscreen.', 'success');
+        return ledPopupRef;
+      }
+
+      function sendEventPodiumToLED(eventId) {
+        const snap = buildEventPodiumSnapshot(eventId);
+        if (!snap) {
+          toast('Event not found.', 'warning');
+          return;
+        }
+        if (!snap.winners.length) {
+          toast(`No timed winners (1st/2nd/3rd) in Event ${snap.num} yet! Enter results first.`, 'warning');
+          return;
+        }
+        const payload = {
+          mode: 'podium',
+          eventId,
+          eventSnapshot: snap,
+          updatedAt: new Date().toISOString()
+        };
+        saveAndBroadcastLedState(payload, true);
+        if (!ledPopupRef || ledPopupRef.closed) {
+          openLedDisplayWindow();
+        }
+        toast(`🏆 Event ${snap.num} Podium sent LIVE to Extended LED Display!`, 'success');
+      }
+
+      function returnLedToSST() {
+        const payload = {
+          mode: 'sst',
+          eventId: null,
+          eventSnapshot: null,
+          updatedAt: new Date().toISOString()
+        };
+        saveAndBroadcastLedState(payload, true);
+        if (ledPopupRef && !ledPopupRef.closed) {
+          try { ledPopupRef.close(); } catch (e) {}
+          ledPopupRef = null;
+        }
+        toast('Returned to SST Display!', 'info');
+      }
+
+      function renderLedDisplayScreen(payload) {
+        const content = document.getElementById('led-display-content');
+        const footerMeet = document.getElementById('led-footer-meet');
+        const topBadge = document.getElementById('led-top-badge');
+        if (!content) return;
+
+        const stateData = payload || loadLedState();
+        const meetName = (stateData.eventSnapshot && stateData.eventSnapshot.meetName) || (state.meet && state.meet.name) || 'SwimMeet Pro Championship';
+        if (footerMeet) footerMeet.textContent = meetName;
+
+        if (stateData.mode === 'podium' && stateData.eventSnapshot && stateData.eventSnapshot.winners && stateData.eventSnapshot.winners.length) {
+          const ev = stateData.eventSnapshot;
+          if (topBadge) topBadge.textContent = '🏆 Official Victory Podium • Live';
+          const w1 = ev.winners.find(w => w.rank === 1);
+          const w2 = ev.winners.find(w => w.rank === 2);
+          const w3 = ev.winners.find(w => w.rank === 3);
+
+          const cardHtml = (w, place, stepClass, barClass, animClass, medal) => {
+            if (!w) {
+              return `<div class="flex flex-col items-center justify-end w-full max-w-sm ${animClass} opacity-30">
+                <div class="w-full ${stepClass} rounded-t-2xl border-t-4 border-white/20 ${barClass} flex items-center justify-center">
+                  <span class="text-5xl font-black text-white/40">${place}</span>
+                </div>
+              </div>`;
+            }
+            return `<div class="flex flex-col items-center justify-end w-full max-w-sm ${animClass}">
+              <div class="text-center mb-4 px-2">
+                <div class="text-4xl sm:text-5xl mb-2 drop-shadow-lg">${medal}</div>
+                <div class="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white drop-shadow leading-tight">${escapeHtml(w.name)}</div>
+                <div class="text-sm sm:text-base font-bold uppercase tracking-wider text-sky-200 mt-1">${escapeHtml(w.team || 'Unattached')}</div>
+                ${w.time ? `<div class="inline-block mt-2 px-4 py-1 rounded-full bg-black/45 border border-white/20 font-mono text-xl sm:text-2xl font-extrabold text-amber-300 shadow">${escapeHtml(w.time)}</div>` : ''}
+              </div>
+              <div class="w-full ${stepClass} rounded-t-2xl border-t-4 ${barClass} shadow-2xl flex flex-col items-center justify-center">
+                <span class="text-5xl sm:text-7xl font-black text-white/95 drop-shadow">${place}</span>
+                <span class="text-[11px] font-bold uppercase tracking-[0.25em] text-white/80 mt-1">${place === 1 ? 'GOLD' : place === 2 ? 'SILVER' : 'BRONZE'}</span>
+              </div>
+            </div>`;
+          };
+
+          content.innerHTML = `
+            <div class="w-full max-w-6xl mx-auto flex flex-col h-full justify-between items-center">
+              <div class="text-center mt-2 mb-6">
+                <div class="inline-block px-4 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs sm:text-sm font-extrabold uppercase tracking-[0.22em]">
+                  Event ${ev.num} • ${escapeHtml(ev.ageGroup || '')}
+                </div>
+                <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black uppercase tracking-tight text-white mt-3 drop-shadow-xl">
+                  ${escapeHtml(ev.gender)} ${escapeHtml(ev.name)}
+                </h1>
+              </div>
+
+              <div class="w-full grid grid-cols-3 gap-4 sm:gap-8 items-end justify-items-center mt-auto pt-4">
+                ${cardHtml(w2, 2, 'h-36 sm:h-48', 'bg-gradient-to-b from-slate-300 to-slate-600 border-slate-100', 'podium-anim-2', '🥈')}
+                ${cardHtml(w1, 1, 'h-52 sm:h-68', 'bg-gradient-to-b from-amber-300 via-amber-500 to-amber-700 border-yellow-100', 'podium-anim-1', '🥇')}
+                ${cardHtml(w3, 3, 'h-28 sm:h-36', 'bg-gradient-to-b from-orange-400 to-orange-800 border-orange-200', 'podium-anim-3', '🥉')}
+              </div>
+            </div>`;
+        } else {
+          if (topBadge) topBadge.textContent = 'SwimMeet Pro • SST Standby';
+          content.innerHTML = `
+            <div class="text-center space-y-4">
+              <div class="w-20 h-20 rounded-3xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center mx-auto text-4xl shadow-2xl">🏊</div>
+              <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white">${escapeHtml(meetName)}</h1>
+              <p class="text-base sm:text-xl text-sky-200/90 font-semibold">${escapeHtml((state.meet && state.meet.venue) || 'Aquatic Complex')}</p>
+              <div class="inline-flex items-center gap-2 mt-4 px-5 py-2 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-sm font-bold tracking-wider uppercase">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> Ready — SST Live Timing Display
+              </div>
+              <p class="text-xs text-slate-400 mt-4">Waiting for official Victory Podium trigger from Meet Control...</p>
+            </div>`;
+        }
+      }
+
+      function enterLedDisplayMode() {
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('app-shell').classList.add('hidden');
+        const pub = document.getElementById('public-portal');
+        if (pub) pub.classList.add('hidden');
+        const led = document.getElementById('led-display-view');
+        if (led) led.classList.remove('hidden');
+        renderLedDisplayScreen(loadLedState());
+        setInterval(() => {
+          const clk = document.getElementById('led-footer-clock');
+          if (clk) clk.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }, 1000);
+      }
+
+      // Wire LED buttons & delegated per-event podium clicks
+      document.addEventListener('click', (e) => {
+        const podBtn = e.target.closest('[data-podium-ev]');
+        if (podBtn) {
+          sendEventPodiumToLED(podBtn.dataset.podiumEv);
+        }
+      });
+
+      const btnLedOpen = document.getElementById('btn-led-open');
+      if (btnLedOpen) btnLedOpen.addEventListener('click', openLedDisplayWindow);
+
+      const btnLedShowSel = document.getElementById('btn-led-show-selected');
+      if (btnLedShowSel) btnLedShowSel.addEventListener('click', () => {
+        const evFilter = document.getElementById('results-event-filter') ? document.getElementById('results-event-filter').value : 'all';
+        if (evFilter && evFilter !== 'all') {
+          sendEventPodiumToLED(evFilter);
+          return;
+        }
+        // Pick latest event that has timed winners
+        const candidates = [...state.events].sort((a, b) => b.num - a.num);
+        const withWinners = candidates.find(ev => computeEventRankedResults(ev.id).some(r => r.rank !== null && r.rank <= 3));
+        if (withWinners) {
+          sendEventPodiumToLED(withWinners.id);
+        } else {
+          toast('No event has timed 1st/2nd/3rd results yet! Enter results first.', 'warning');
+        }
+      });
+
+      const btnLedReturnSst = document.getElementById('btn-led-return-sst');
+      if (btnLedReturnSst) btnLedReturnSst.addEventListener('click', returnLedToSST);
+
+      const btnLedFs = document.getElementById('btn-led-fullscreen');
+      if (btnLedFs) btnLedFs.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      const btnLedRetSelf = document.getElementById('btn-led-return-self');
+      if (btnLedRetSelf) btnLedRetSelf.addEventListener('click', () => {
+        returnLedToSST();
+        if (window.opener) {
+          window.close();
+        }
+      });
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === LED_STATE_KEY && e.newValue) {
+          try { applyLedDisplayState(JSON.parse(e.newValue)); } catch (err) {}
+        }
+      });
+
+      async function pullLedStateFromCloud() {
+        const cfg = loadCloudCfg();
+        if (!supaClient) return;
+        try {
+          const { data, error } = await supaClient
+            .from('meet_sync')
+            .select('meet_data')
+            .eq('id', cfg.roomId + '__led_display')
+            .maybeSingle();
+          if (!error && data && data.meet_data) {
+            applyLedDisplayState(data.meet_data);
+          }
+        } catch (err) {}
+      }
+
+      updateLedCtrlBadge(loadLedState());
+
+      // Check #display route immediately
+      if (location.hash === '#display') {
+        enterLedDisplayMode();
+      }
+
       // Initial render gated by auth session + start live cloud sync
       applySessionUI(getCurrentUser());
-      initSupabaseCloud().then(() => pullLoginLogsFromCloud());
+      initSupabaseCloud().then(() => { pullLoginLogsFromCloud(); pullLedStateFromCloud(); });
     })();
   </script>
 </body>
