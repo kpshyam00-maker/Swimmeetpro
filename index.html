@@ -68,58 +68,127 @@
       body.print-2col-mode #heatlist-container { display: none !important; }
       body.print-2col-mode #heatlist-print-2col { display: block !important; }
     }
-    /* Official 2-Column Side-by-Side Heat Sheet Layout */
-    #heatlist-print-2col { display: none; background: #ffffff; color: #000000; }
+    /* Official Championship 2-Column Heat Sheet Layout (PDF Match) */
+    #heatlist-print-2col {
+      display: none;
+      background: #ffffff;
+      color: #000000;
+      padding: 18px 20px;
+      border-radius: 16px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    body.show-2col-screen #heatlist-container { display: none; }
+    body.show-2col-screen #heatlist-print-2col { display: block; }
+    .hs2-banner {
+      text-align: center;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      border-bottom: 1.5px solid #000;
+    }
+    .hs2-banner-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #0f2e5e;
+      letter-spacing: 0.01em;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+    .hs2-banner-sub {
+      font-size: 10px;
+      font-weight: 700;
+      color: #0369a1;
+      margin-top: 3px;
+      display: inline-block;
+      padding: 1px 10px;
+      border-bottom: 2px solid #0284c7;
+    }
     .hs2-grid {
       column-count: 2;
-      column-gap: 20px;
-      column-fill: balance;
+      column-gap: 22px;
+      column-fill: auto;
     }
-    .hs2-event {
+    @media (max-width: 768px) {
+      body.show-2col-screen .hs2-grid { column-count: 1; }
+    }
+    .hs2-ev-head {
+      border-top: 2px solid #000;
+      padding-top: 4px;
+      margin-top: 6px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    .hs2-ev-head.first-ev { margin-top: 0; }
+    .hs2-ev-title {
+      font-size: 10px;
+      font-weight: 800;
+      color: #000;
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+    }
+    .hs2-ev-sub {
+      font-size: 8.2px;
+      color: #222;
+      margin: 1px 0 6px 0;
+    }
+    .hs2-heat {
+      margin-bottom: 10px;
       break-inside: avoid;
       page-break-inside: avoid;
-      display: inline-block;
-      width: 100%;
-      margin-bottom: 12px;
     }
-    .hs2-ev-title { font-size: 11px; font-weight: 800; color: #000; letter-spacing: -0.01em; line-height: 1.25; }
-    .hs2-ev-sub { font-size: 9px; color: #222; margin: 2px 0 8px 0; }
-    .hs2-heat { margin-bottom: 7px; break-inside: avoid; page-break-inside: avoid; }
     .hs2-heat-bar {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      font-size: 9.5px;
+      font-size: 8.8px;
       padding-bottom: 2px;
-      border-bottom: 1.5px solid #000;
+      border-bottom: 1.4px solid #000;
     }
-    .hs2-heat-bar strong { font-weight: 800; }
+    .hs2-heat-bar strong { font-weight: 800; color: #000; }
     .hs2-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     .hs2-table th {
-      font-size: 7.5px;
+      font-size: 7px;
       font-weight: 700;
       text-transform: uppercase;
       color: #222;
       padding: 2.5px 3px;
-      border-bottom: 0.75px solid #666;
+      border-bottom: 0.75px solid #555;
       text-align: left;
+      letter-spacing: 0.02em;
     }
     .hs2-table td {
-      font-size: 9px;
+      font-size: 8.5px;
+      line-height: 1.25;
       padding: 2.5px 3px;
-      border-bottom: 0.5px solid #bbb;
+      border-bottom: 0.5px solid #bdbdbd;
       color: #000;
       vertical-align: middle;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      height: 18px;
     }
-    .hs2-table tbody tr:last-child td { border-bottom: 1.25px solid #000; }
-    .hs2-lane { width: 28px; font-weight: 700; color: #111; }
-    .hs2-name { width: 42%; font-weight: 700; text-transform: uppercase; }
-    .hs2-age { width: 28px; text-align: center !important; }
-    .hs2-state { width: 28%; text-transform: uppercase; font-size: 8.2px !important; }
-    .hs2-time { width: 62px; text-align: right !important; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .hs2-table tbody tr:last-child td { border-bottom: 1.4px solid #000; }
+    .hs2-lane { width: 24px; font-weight: 700; color: #111; }
+    .hs2-name { width: 41%; font-weight: 700; text-transform: uppercase; }
+    .hs2-age { width: 26px; text-align: center !important; }
+    .hs2-state { width: 27%; text-transform: uppercase; font-size: 7.8px !important; }
+    .hs2-state-relay { width: auto; text-transform: uppercase; font-weight: 700; font-size: 8.5px !important; }
+    .hs2-time { width: 66px; text-align: right !important; font-weight: 700; font-variant-numeric: tabular-nums; overflow: visible !important; text-overflow: clip !important; }
+    .hs2-footer {
+      margin-top: 10px;
+      padding-top: 4px;
+      border-top: 0.75px solid #333;
+      display: flex;
+      justify-content: space-between;
+      font-size: 7.5px;
+      color: #333;
+    }
+    @media print {
+      #heatlist-print-2col { border: none !important; box-shadow: none !important; padding: 0 !important; }
+      body.print-2col-mode .print-only { display: none !important; }
+      .hs2-grid { column-count: 2 !important; column-gap: 18px !important; }
+    }
     /* Custom scrollbar for wide tables on mobile */
     .table-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
     .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
@@ -683,6 +752,9 @@
             </button>
             <button id="btn-export-heatlist-csv" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
               <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV
+            </button>
+            <button id="btn-toggle-2col-view" class="px-3 py-2 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="columns-2" class="w-3.5 h-3.5"></i> 2-Col PDF View
             </button>
             <button id="btn-print-heatlist" class="px-3.5 py-2 bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
               <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Heat Sheet
@@ -2130,6 +2202,9 @@
             toast(swappedMsg, 'success');
           });
         });
+        if (document.body.classList.contains('show-2col-screen')) {
+          document.getElementById('heatlist-print-2col').innerHTML = buildTwoColumnHeatSheetHTML();
+        }
         lucide.createIcons();
       }
 
@@ -3495,73 +3570,115 @@
             return a.num - b.num;
           });
 
-        const cards = eventsToShow.map(ev => {
+        const blocks = [];
+        eventsToShow.forEach((ev, idx) => {
           const heats = seedEvent(ev.id, laneCount, mode);
-          if (!heats.length) return '';
+          if (!heats.length) return;
+          const isRelay = /relay/i.test(ev.name || '') || /relay/i.test(ev.stroke || '');
 
-          const heatsHtml = heats.map(h => {
+          heats.forEach((h, hIdx) => {
             const laneLookup = {};
             h.lanes.forEach(sw => { laneLookup[sw.lane] = sw; });
 
             let rowsHtml = '';
             for (let laneNum = 1; laneNum <= laneCount; laneNum++) {
               const sw = laneLookup[laneNum];
-              if (sw) {
-                const seedDisp = Number.isFinite(parseTimeToSeconds(sw.seedTime)) ? formatTime(sw.seedTime) : 'NT';
-                rowsHtml += `
-                  <tr>
-                    <td class="hs2-lane">${laneNum}</td>
-                    <td class="hs2-name">${escapeHtml(sw.name)}</td>
-                    <td class="hs2-age">${escapeHtml(sw.age || '')}</td>
-                    <td class="hs2-state">${escapeHtml(sw.team || '')}</td>
-                    <td class="hs2-time">${escapeHtml(seedDisp)}</td>
-                  </tr>`;
+              if (isRelay) {
+                if (sw) {
+                  const seedDisp = Number.isFinite(parseTimeToSeconds(sw.seedTime)) ? formatTime(sw.seedTime) : 'NT';
+                  rowsHtml += `
+                    <tr>
+                      <td class="hs2-lane">${laneNum}</td>
+                      <td class="hs2-state-relay">${escapeHtml(sw.team || sw.name)}</td>
+                      <td class="hs2-time">${escapeHtml(seedDisp)}</td>
+                    </tr>`;
+                } else {
+                  rowsHtml += `
+                    <tr>
+                      <td class="hs2-lane">${laneNum}</td>
+                      <td class="hs2-state-relay">&nbsp;</td>
+                      <td class="hs2-time">&nbsp;</td>
+                    </tr>`;
+                }
               } else {
-                rowsHtml += `
-                  <tr>
-                    <td class="hs2-lane">${laneNum}</td>
-                    <td class="hs2-name">&nbsp;</td>
-                    <td class="hs2-age">&nbsp;</td>
-                    <td class="hs2-state">&nbsp;</td>
-                    <td class="hs2-time">&nbsp;</td>
-                  </tr>`;
+                if (sw) {
+                  const seedDisp = Number.isFinite(parseTimeToSeconds(sw.seedTime)) ? formatTime(sw.seedTime) : 'NT';
+                  rowsHtml += `
+                    <tr>
+                      <td class="hs2-lane">${laneNum}</td>
+                      <td class="hs2-name">${escapeHtml(sw.name)}</td>
+                      <td class="hs2-age">${escapeHtml(sw.age || '')}</td>
+                      <td class="hs2-state">${escapeHtml(sw.team || '')}</td>
+                      <td class="hs2-time">${escapeHtml(seedDisp)}</td>
+                    </tr>`;
+                } else {
+                  rowsHtml += `
+                    <tr>
+                      <td class="hs2-lane">${laneNum}</td>
+                      <td class="hs2-name">&nbsp;</td>
+                      <td class="hs2-age">&nbsp;</td>
+                      <td class="hs2-state">&nbsp;</td>
+                      <td class="hs2-time">&nbsp;</td>
+                    </tr>`;
+                }
               }
             }
 
-            return `
+            const evHeadHtml = hIdx === 0 ? `
+              <div class="hs2-ev-head ${idx === 0 ? 'first-ev' : ''}">
+                <div class="hs2-ev-title">Event ${ev.num} — ${escapeHtml(ev.ageGroup)} ${escapeHtml(String(ev.gender || '').toUpperCase())} — ${escapeHtml(String(ev.name || '').toUpperCase())}</div>
+                <div class="hs2-ev-sub">${heats.length} ${heats.length === 1 ? 'Time Trial' : 'Time Trials'}</div>
+              </div>` : '';
+
+            const theadHtml = isRelay
+              ? `<tr><th class="hs2-lane">LANE</th><th class="hs2-state-relay">STATE / TEAM</th><th class="hs2-time">SEED TIME</th></tr>`
+              : `<tr><th class="hs2-lane">LANE</th><th class="hs2-name">NAME</th><th class="hs2-age">AGE</th><th class="hs2-state">STATE / TEAM</th><th class="hs2-time">SEED TIME</th></tr>`;
+
+            // Keep event header attached to Heat 1; subsequent heats flow seamlessly without gaps!
+            blocks.push(`
               <div class="hs2-heat">
+                ${evHeadHtml}
                 <div class="hs2-heat-bar">
-                  <strong>Heat ${h.heatNum} of ${heats.length}</strong>
+                  <strong>Time Trial ${h.heatNum} of ${heats.length}</strong>
                   <span>Event ${ev.num}</span>
                 </div>
                 <table class="hs2-table">
-                  <thead>
-                    <tr>
-                      <th class="hs2-lane">LANE</th>
-                      <th class="hs2-name">NAME</th>
-                      <th class="hs2-age">AGE</th>
-                      <th class="hs2-state">STATE / TEAM</th>
-                      <th class="hs2-time">SEED TIME</th>
-                    </tr>
-                  </thead>
+                  <thead>${theadHtml}</thead>
                   <tbody>${rowsHtml}</tbody>
                 </table>
-              </div>`;
-          }).join('');
+              </div>`);
+          });
+        });
 
-          return `
-            <div class="hs2-event">
-              <div class="hs2-ev-title">Event ${ev.num} — ${escapeHtml(ev.ageGroup)} ${escapeHtml(String(ev.gender || '').toUpperCase())} — ${escapeHtml(String(ev.name || '').toUpperCase())}</div>
-              <div class="hs2-ev-sub">${heats.length} ${heats.length === 1 ? 'Heat' : 'Heats'}</div>
-              ${heatsHtml}
-            </div>`;
-        }).filter(Boolean);
-
-        if (!cards.length) {
+        if (!blocks.length) {
           return '<div style="padding:20px;text-align:center;color:#666;">No seeded events found.</div>';
         }
-        return `<div class="hs2-grid">${cards.join('')}</div>`;
+
+        const m = state.meet;
+        const printedDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+        return `
+          <div class="hs2-banner">
+            <div class="hs2-banner-title">${escapeHtml(m.name)}</div>
+            <div class="hs2-banner-sub">START LIST | ${escapeHtml(m.venue || m.course)} | ${escapeHtml(m.date || '')}</div>
+          </div>
+          <div class="hs2-grid">${blocks.join('')}</div>
+          <div class="hs2-footer">
+            <span>Printed on ${escapeHtml(printedDate)}</span>
+            <span>SwimMeet Pro</span>
+            <span>${escapeHtml(m.course)} • ${escapeHtml(m.lanes)} Lanes</span>
+          </div>`;
       }
+
+      document.getElementById('btn-toggle-2col-view').addEventListener('click', () => {
+        const active = document.body.classList.toggle('show-2col-screen');
+        const btn = document.getElementById('btn-toggle-2col-view');
+        if (active) {
+          document.getElementById('heatlist-print-2col').innerHTML = buildTwoColumnHeatSheetHTML();
+          btn.className = 'px-3 py-2 bg-ocean-700 text-white border border-ocean-700 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition';
+        } else {
+          btn.className = 'px-3 py-2 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition';
+        }
+      });
 
       document.getElementById('btn-print-heatlist').addEventListener('click', () => {
         document.getElementById('print-doc-type').textContent = 'HEAT SHEET';
