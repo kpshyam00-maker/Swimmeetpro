@@ -630,8 +630,23 @@
             <button id="btn-print-heatlist" class="px-3.5 py-2 bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
               <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Heat Sheet
             </button>
+            <button id="btn-export-referee-xlsx" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i> Referee Sheet (.xlsx)
+            </button>
+            <button id="btn-print-referee" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Referee Sheet
+            </button>
           </div>
         </div>
+      </div>
+
+      <!-- Active Swap Banner -->
+      <div id="swap-banner" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 no-print">
+        <div class="flex items-center gap-2 font-semibold">
+          <i data-lucide="arrow-left-right" class="w-4 h-4 text-amber-600"></i>
+          <span id="swap-banner-text">Select another swimmer to swap lanes.</span>
+        </div>
+        <button id="btn-cancel-swap" class="px-2.5 py-1 bg-white hover:bg-amber-100 border border-amber-300 rounded-lg text-[11px] font-bold text-amber-800 transition">Cancel Swap</button>
       </div>
 
       <!-- Heat Sheets Container -->
@@ -1245,7 +1260,10 @@
         return [4, 5, 3, 6, 2, 7, 1, 8]; // 8 lanes default
       }
 
-      // Seed an event's entries into heats and assign lane numbers
+      let swapSelection = null; // { eventId, entryId, name, heat, lane }
+      let isRefereePrintMode = false;
+
+      // Seed an event's entries into heats and assign lane numbers (respects manual lane swaps)
       function seedEvent(eventId, laneCount = Number(state.meet.lanes) || 8, mode = state.meet.seedingMode || 'center-out') {
         const entries = state.entries.filter(e => e.eventId === eventId);
         if (entries.length === 0) return [];
@@ -1308,6 +1326,29 @@
             }));
             heats[h].lanes = assigned;
           }
+        }
+
+        // Apply manual lane/heat swap overrides if saved for this event
+        const overrides = state.heatOverrides && state.heatOverrides[eventId];
+        if (overrides) {
+          const allAssigned = [];
+          heats.forEach(h => h.lanes.forEach(l => allAssigned.push(l)));
+          const maxHeat = Math.max(
+            heats.length,
+            ...Object.values(overrides).map(o => Number(o.heat) || 1)
+          );
+          const customHeats = Array.from({ length: maxHeat }, (_, i) => ({ heatNum: i + 1, lanes: [] }));
+          allAssigned.forEach(entry => {
+            const ov = overrides[entry.id];
+            const targetHeatNum = ov ? Number(ov.heat) : entry.heat;
+            const targetLane = ov ? Number(ov.lane) : entry.lane;
+            const hObj = customHeats[Math.max(0, Math.min(customHeats.length - 1, targetHeatNum - 1))];
+            hObj.lanes.push({ ...entry, heat: hObj.heatNum, lane: targetLane });
+          });
+          customHeats.forEach(h => h.lanes.sort((a, b) => a.lane - b.lane));
+          const nonEmpty = customHeats.filter(h => h.lanes.length > 0);
+          if (mode === 'fast-first') nonEmpty.reverse();
+          return nonEmpty;
         }
 
         // Sort lanes numerically 1..laneCount inside each heat
@@ -1795,10 +1836,12 @@
           const heatsHtml = heats.map(h => {
             const laneRows = h.lanes.map(sw => {
               const isNT = !Number.isFinite(parseTimeToSeconds(sw.seedTime));
+              const isSelected = swapSelection && swapSelection.eventId === ev.id && swapSelection.entryId === sw.id;
+              const isSameEvTarget = swapSelection && swapSelection.eventId === ev.id && swapSelection.entryId !== sw.id;
               return `
-                <tr class="hover:bg-sky-50/40">
+                <tr class="${isSelected ? 'bg-amber-100/80 ring-1 ring-inset ring-amber-400' : 'hover:bg-sky-50/40'}">
                   <td class="py-2 px-3 w-16 text-center">
-                    <span class="lane-pill bg-ocean-100 text-ocean-800">${sw.lane}</span>
+                    <span class="lane-pill ${isSelected ? 'bg-amber-500 text-white' : 'bg-ocean-100 text-ocean-800'}">${sw.lane}</span>
                   </td>
                   <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(sw.name)}</td>
                   <td class="py-2 px-3 text-slate-600 text-center">${escapeHtml(sw.age || '-')}</td>
@@ -1806,7 +1849,26 @@
                   <td class="py-2 px-3 text-right font-mono font-semibold">
                     ${isNT ? '<span class="badge-nt px-1.5 py-0.5 rounded text-[10px] font-bold">NT</span>' : escapeHtml(formatTime(sw.seedTime))}
                   </td>
-                  <td class="py-2 px-3 text-right font-mono text-slate-300 border-l border-dashed border-slate-200 w-28">__:__.__</td>
+                  <td class="py-2 px-3 text-right font-mono text-slate-300 border-l border-dashed border-slate-200 w-24">__:__.__</td>
+                  ${isRefereePrintMode ? `
+                    <td class="py-2 px-2 text-center border-l border-dashed border-slate-200 w-16 text-slate-300">____</td>
+                    <td class="py-2 px-2 text-center border-l border-dashed border-slate-200 w-20 text-slate-300">[ DQ ]</td>
+                  ` : ''}
+                  <td class="py-2 px-3 text-right no-print w-24">
+                    <button
+                      data-swap-event="${ev.id}"
+                      data-swap-entry="${sw.id}"
+                      data-swap-name="${escapeHtml(sw.name)}"
+                      data-swap-heat="${h.heatNum}"
+                      data-swap-lane="${sw.lane}"
+                      class="px-2 py-1 rounded-md text-[10px] font-bold transition ${
+                        isSelected ? 'bg-amber-600 text-white' :
+                        isSameEvTarget ? 'bg-emerald-600 hover:bg-emerald-700 text-white animate-pulse' :
+                        'bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-800'
+                      }">
+                      ${isSelected ? 'Selected' : isSameEvTarget ? 'Swap Here' : 'Swap'}
+                    </button>
+                  </td>
                 </tr>
               `;
             }).join('');
@@ -1827,6 +1889,11 @@
                         <th class="py-1.5 px-3">Team / Club</th>
                         <th class="py-1.5 px-3 text-right">Seed Time</th>
                         <th class="py-1.5 px-3 text-right border-l border-dashed border-slate-200">Finals / Time</th>
+                        ${isRefereePrintMode ? `
+                          <th class="py-1.5 px-2 text-center border-l border-dashed border-slate-200">Place</th>
+                          <th class="py-1.5 px-2 text-center border-l border-dashed border-slate-200">DQ / Code</th>
+                        ` : ''}
+                        <th class="py-1.5 px-3 text-right no-print">Lane Swap</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">${laneRows}</tbody>
@@ -1836,21 +1903,90 @@
             `;
           }).join('');
 
+          const hasManualOverride = Boolean(state.heatOverrides && state.heatOverrides[ev.id]);
+          const refFooter = isRefereePrintMode ? `
+            <div class="grid grid-cols-3 gap-6 pt-5 mt-3 border-t border-dashed border-slate-400 text-[11px] text-slate-700">
+              <div><div class="border-b border-slate-500 h-6"></div><div class="mt-1 font-semibold">Referee Signature</div></div>
+              <div><div class="border-b border-slate-500 h-6"></div><div class="mt-1 font-semibold">Starter Signature</div></div>
+              <div><div class="border-b border-slate-500 h-6"></div><div class="mt-1 font-semibold">Chief Timekeeper / Date</div></div>
+            </div>
+          ` : '';
+
           return `
             <div class="space-y-3 ${evIdx > 0 && evFilter === 'all' ? 'print-page-break' : ''}">
               <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 border-b-2 border-ocean-600 pb-2">
                 <div>
                   <h3 class="text-base font-extrabold text-ocean-900">Event ${ev.num} — ${escapeHtml(ev.gender)} ${escapeHtml(ev.name)}</h3>
-                  <p class="text-xs text-slate-600">${escapeHtml(ev.ageGroup)} • ${escapeHtml(state.meet.course)}</p>
+                  <p class="text-xs text-slate-600">${escapeHtml(ev.ageGroup)} • ${escapeHtml(state.meet.course)}${hasManualOverride ? ' • <span class="text-amber-700 font-semibold">Custom Lane Swap</span>' : ''}</p>
                 </div>
                 <span class="text-xs font-bold text-ocean-700 bg-ocean-50 border border-ocean-200 px-3 py-1 rounded-full self-start sm:self-auto">
                   ${totalSwimmers} Swimmers • ${heats.length} Heat${heats.length > 1 ? 's' : ''}
                 </span>
               </div>
               <div class="grid grid-cols-1 gap-4">${heatsHtml}</div>
+              ${refFooter}
             </div>
           `;
         }).join('');
+
+        // Wire up lane swap buttons
+        const banner = document.getElementById('swap-banner');
+        if (swapSelection) {
+          banner.classList.remove('hidden');
+          document.getElementById('swap-banner-text').textContent =
+            `Selected: ${swapSelection.name} (Heat ${swapSelection.heat}, Lane ${swapSelection.lane}) — click "Swap Here" on another swimmer in the same event.`;
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        container.querySelectorAll('[data-swap-entry]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const eventId = btn.dataset.swapEvent;
+            const entryId = btn.dataset.swapEntry;
+            const name = btn.dataset.swapName;
+            const heat = Number(btn.dataset.swapHeat);
+            const lane = Number(btn.dataset.swapLane);
+
+            if (!swapSelection) {
+              swapSelection = { eventId, entryId, name, heat, lane };
+              renderHeatList();
+              return;
+            }
+            if (swapSelection.eventId === eventId && swapSelection.entryId === entryId) {
+              swapSelection = null;
+              renderHeatList();
+              return;
+            }
+            if (swapSelection.eventId !== eventId) {
+              toast('Swap works between swimmers in the same event. Switched selection!', 'warning');
+              swapSelection = { eventId, entryId, name, heat, lane };
+              renderHeatList();
+              return;
+            }
+
+            // Perform swap & persist in state.heatOverrides[eventId]
+            if (!state.heatOverrides) state.heatOverrides = {};
+            if (!state.heatOverrides[eventId]) {
+              const curMap = {};
+              seedEvent(eventId, laneCount, mode).forEach(hh => {
+                hh.lanes.forEach(ll => { curMap[ll.id] = { heat: hh.heatNum, lane: ll.lane }; });
+              });
+              state.heatOverrides[eventId] = curMap;
+            }
+            const ovMap = state.heatOverrides[eventId];
+            const posA = { ...(ovMap[swapSelection.entryId] || { heat: swapSelection.heat, lane: swapSelection.lane }) };
+            const posB = { ...(ovMap[entryId] || { heat, lane }) };
+            ovMap[swapSelection.entryId] = posB;
+            ovMap[entryId] = posA;
+
+            const swappedMsg = `Swapped ${swapSelection.name} (H${posA.heat} L${posA.lane}) ⇄ ${name} (H${posB.heat} L${posB.lane})`;
+            swapSelection = null;
+            saveState();
+            renderAll();
+            toast(swappedMsg, 'success');
+          });
+        });
+        lucide.createIcons();
       }
 
       // ==================== GENERIC FILE GENERATION ====================
@@ -2784,9 +2920,69 @@
       document.getElementById('btn-reseed').addEventListener('click', () => {
         state.meet.lanes = Number(document.getElementById('heatlist-lanes-override').value) || 8;
         state.meet.seedingMode = document.getElementById('heatlist-seeding-mode').value;
+        state.heatOverrides = {}; // Clear custom lane swaps on full re-seed
+        swapSelection = null;
         saveState();
         renderAll();
         toast(`Re-seeded all events (${state.meet.lanes} lanes, ${state.meet.seedingMode})`, 'success');
+      });
+
+      document.getElementById('btn-cancel-swap').addEventListener('click', () => {
+        swapSelection = null;
+        renderHeatList();
+      });
+
+      document.getElementById('btn-export-referee-xlsx').addEventListener('click', () => {
+        const laneCount = Number(document.getElementById('heatlist-lanes-override').value) || 8;
+        const mode = document.getElementById('heatlist-seeding-mode').value;
+        const grpFilter = document.getElementById('heatlist-group-filter').value;
+        const evFilter = document.getElementById('heatlist-event-filter').value;
+        const rows = [];
+        [...state.events]
+          .filter(ev => (grpFilter === 'all' || ev.ageGroup === grpFilter) && (evFilter === 'all' || ev.id === evFilter))
+          .sort((a, b) => a.num - b.num)
+          .forEach(ev => {
+            seedEvent(ev.id, laneCount, mode).forEach(h => {
+              h.lanes.forEach(l => {
+                rows.push({
+                  'Event #': ev.num,
+                  'Event': `${ev.gender} ${ev.name}`,
+                  'Group': ev.ageGroup,
+                  'Heat': h.heatNum,
+                  'Lane': l.lane,
+                  'Swimmer Name': l.name,
+                  'Age': l.age,
+                  'Team / Club': l.team,
+                  'Seed Time': formatTime(l.seedTime),
+                  'Check-In': l.checkedIn ? 'Yes' : '',
+                  'Finish Time': '',
+                  'Place': '',
+                  'DQ Code': '',
+                  'Referee Remarks': ''
+                });
+              });
+            });
+          });
+        if (!rows.length) {
+          toast('No entries found to export Referee Sheet.', 'warning');
+          return;
+        }
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Referee Sheet');
+        XLSX.writeFile(wb, 'SwimMeet_Referee_Sheet.xlsx');
+        toast('Referee Sheet (.xlsx) downloaded!', 'success');
+      });
+
+      document.getElementById('btn-print-referee').addEventListener('click', () => {
+        isRefereePrintMode = true;
+        document.getElementById('print-doc-type').textContent = 'REFEREE SHEET';
+        renderHeatList();
+        setTimeout(() => {
+          window.print();
+          isRefereePrintMode = false;
+          document.getElementById('print-doc-type').textContent = 'HEAT SHEET';
+          renderHeatList();
+        }, 120);
       });
       document.getElementById('btn-print-heatlist').addEventListener('click', () => {
         document.getElementById('print-doc-type').textContent = 'HEAT SHEET';
