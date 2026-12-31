@@ -316,11 +316,17 @@
             <p class="text-xs text-slate-500">Define events here. Imported Excel entries automatically match against Event # or Event Name.</p>
           </div>
           <div class="flex flex-wrap gap-2">
+            <button id="btn-open-sfi-modal" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Create SFI Events
+            </button>
             <button id="btn-open-add-event" class="px-3.5 py-2 bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Event
             </button>
             <button id="btn-open-add-entry" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
               <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Add Swimmer Entry
+            </button>
+            <button id="btn-open-delete-all-events" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete All Events
             </button>
           </div>
         </div>
@@ -933,6 +939,98 @@
   </div>
 
   </div><!-- /#app-shell -->
+
+  <!-- ==================== MODAL: CREATE SFI STANDARD EVENTS ==================== -->
+  <div id="modal-sfi" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i> Create SFI Standard Events
+          </h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Select Swimming Federation of India (SFI) age groups to auto-generate Boys &amp; Girls events.</p>
+        </div>
+        <button data-close-modal="modal-sfi" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-2 text-xs bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input id="sfi-grp-ia" type="checkbox" checked class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <div>
+            <div class="font-bold text-slate-900">Group I (A) — 17–18 yrs (Junior)</div>
+            <div class="text-[11px] text-slate-500">50–1500m Free, 50/100/200m Back/Breast/Fly, 200/400m IM</div>
+          </div>
+        </label>
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input id="sfi-grp-ib" type="checkbox" checked class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <div>
+            <div class="font-bold text-slate-900">Group I (B) — 15–16 yrs (Junior)</div>
+            <div class="text-[11px] text-slate-500">50–1500m Free, 50/100/200m Back/Breast/Fly, 200/400m IM</div>
+          </div>
+        </label>
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input id="sfi-grp-ii" type="checkbox" checked class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <div>
+            <div class="font-bold text-slate-900">Group II — 13–14 yrs (Junior / Group C)</div>
+            <div class="text-[11px] text-slate-500">50/100/200/400m Free, 50/100/200m Back/Breast/Fly, 200m IM</div>
+          </div>
+        </label>
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input id="sfi-grp-iii" type="checkbox" checked class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <div>
+            <div class="font-bold text-slate-900">Group III — 11–12 yrs (Sub-Junior)</div>
+            <div class="text-[11px] text-slate-500">50/100/400m Free, 100m Back/Breast/Fly, 200m IM</div>
+          </div>
+        </label>
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input id="sfi-grp-senior" type="checkbox" class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <div>
+            <div class="font-bold text-slate-900">Senior / Open (Men &amp; Women)</div>
+            <div class="text-[11px] text-slate-500">50–1500m Free, 50/100/200m Back/Breast/Fly, 200/400m IM</div>
+          </div>
+        </label>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4 text-xs">
+        <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+          <input id="sfi-include-relays" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          Include Relays (4×50m / 4×100m / 4×200m)
+        </label>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-rose-700">
+          <input id="sfi-replace-existing" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500" />
+          Replace existing events &amp; entries
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <button data-close-modal="modal-sfi" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg">Cancel</button>
+        <button id="btn-generate-sfi-events" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> Generate SFI Events
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRM DELETE ALL EVENTS ==================== -->
+  <div id="modal-confirm-delete-all" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Delete All Events?</h3>
+          <p id="delete-all-desc" class="text-xs text-slate-500 mt-1">This will remove all events and their swimmer entries from the current meet. Export a backup first if needed.</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button data-close-modal="modal-confirm-delete-all" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg">Cancel</button>
+        <button id="btn-confirm-delete-all-events" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg">Yes, Delete All</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 no-print pointer-events-none"></div>
@@ -2125,6 +2223,133 @@
         btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
       });
       document.getElementById('btn-open-add-event').addEventListener('click', () => openModal('modal-event'));
+
+      document.getElementById('btn-open-sfi-modal').addEventListener('click', () => openModal('modal-sfi'));
+      document.getElementById('btn-open-delete-all-events').addEventListener('click', () => {
+        if (!state.events.length) {
+          toast('No events to delete.', 'info');
+          return;
+        }
+        document.getElementById('delete-all-desc').textContent =
+          `This will permanently remove all ${state.events.length} events and ${state.entries.length} swimmer entries from the current meet.`;
+        openModal('modal-confirm-delete-all');
+      });
+
+      document.getElementById('btn-confirm-delete-all-events').addEventListener('click', () => {
+        state.events = [];
+        state.entries = [];
+        saveState();
+        renderAll();
+        closeModal('modal-confirm-delete-all');
+        toast('All events and entries deleted!', 'info');
+      });
+
+      document.getElementById('btn-generate-sfi-events').addEventListener('click', () => {
+        const includeRelays = document.getElementById('sfi-include-relays').checked;
+        const replaceExisting = document.getElementById('sfi-replace-existing').checked;
+
+        const fullDistanceSet = [
+          { d: 50, s: 'Freestyle' }, { d: 100, s: 'Freestyle' }, { d: 200, s: 'Freestyle' },
+          { d: 400, s: 'Freestyle' }, { d: 800, s: 'Freestyle' }, { d: 1500, s: 'Freestyle' },
+          { d: 50, s: 'Backstroke' }, { d: 100, s: 'Backstroke' }, { d: 200, s: 'Backstroke' },
+          { d: 50, s: 'Breaststroke' }, { d: 100, s: 'Breaststroke' }, { d: 200, s: 'Breaststroke' },
+          { d: 50, s: 'Butterfly' }, { d: 100, s: 'Butterfly' }, { d: 200, s: 'Butterfly' },
+          { d: 200, s: 'IM' }, { d: 400, s: 'IM' }
+        ];
+        const fullRelays = [
+          { d: 400, s: 'Freestyle Relay', label: '4x100m Freestyle Relay' },
+          { d: 800, s: 'Freestyle Relay', label: '4x200m Freestyle Relay' },
+          { d: 400, s: 'Medley Relay', label: '4x100m Medley Relay' }
+        ];
+        const grpIISet = [
+          { d: 50, s: 'Freestyle' }, { d: 100, s: 'Freestyle' }, { d: 200, s: 'Freestyle' }, { d: 400, s: 'Freestyle' },
+          { d: 50, s: 'Backstroke' }, { d: 100, s: 'Backstroke' }, { d: 200, s: 'Backstroke' },
+          { d: 50, s: 'Breaststroke' }, { d: 100, s: 'Breaststroke' }, { d: 200, s: 'Breaststroke' },
+          { d: 50, s: 'Butterfly' }, { d: 100, s: 'Butterfly' }, { d: 200, s: 'Butterfly' },
+          { d: 200, s: 'IM' }
+        ];
+        const grpIIRelays = [
+          { d: 400, s: 'Freestyle Relay', label: '4x100m Freestyle Relay' },
+          { d: 400, s: 'Medley Relay', label: '4x100m Medley Relay' }
+        ];
+        const grpIIISet = [
+          { d: 50, s: 'Freestyle' }, { d: 100, s: 'Freestyle' }, { d: 400, s: 'Freestyle' },
+          { d: 100, s: 'Backstroke' }, { d: 100, s: 'Breaststroke' }, { d: 100, s: 'Butterfly' },
+          { d: 200, s: 'IM' }
+        ];
+        const grpIIIRelays = [
+          { d: 200, s: 'Freestyle Relay', label: '4x50m Freestyle Relay' },
+          { d: 200, s: 'Medley Relay', label: '4x50m Medley Relay' }
+        ];
+
+        const selectedGroups = [];
+        if (document.getElementById('sfi-grp-ia').checked) {
+          selectedGroups.push({ label: 'Group I (A) (17-18)', genders: ['Boys', 'Girls'], events: fullDistanceSet, relays: fullRelays });
+        }
+        if (document.getElementById('sfi-grp-ib').checked) {
+          selectedGroups.push({ label: 'Group I (B) (15-16)', genders: ['Boys', 'Girls'], events: fullDistanceSet, relays: fullRelays });
+        }
+        if (document.getElementById('sfi-grp-ii').checked) {
+          selectedGroups.push({ label: 'Group II (13-14)', genders: ['Boys', 'Girls'], events: grpIISet, relays: grpIIRelays });
+        }
+        if (document.getElementById('sfi-grp-iii').checked) {
+          selectedGroups.push({ label: 'Group III (11-12)', genders: ['Boys', 'Girls'], events: grpIIISet, relays: grpIIIRelays });
+        }
+        if (document.getElementById('sfi-grp-senior').checked) {
+          selectedGroups.push({ label: 'Senior / Open', genders: ['Boys', 'Girls'], events: fullDistanceSet, relays: fullRelays });
+        }
+
+        if (!selectedGroups.length) {
+          toast('Select at least one SFI age group.', 'warning');
+          return;
+        }
+
+        if (replaceExisting) {
+          state.events = [];
+          state.entries = [];
+        }
+
+        let nextNum = state.events.length ? Math.max(...state.events.map(e => Number(e.num))) + 1 : 1;
+        let created = 0;
+
+        selectedGroups.forEach(grp => {
+          grp.events.forEach(item => {
+            grp.genders.forEach(gender => {
+              state.events.push({
+                id: uid('ev'),
+                num: nextNum++,
+                name: `${item.d}m ${item.s}`,
+                gender,
+                ageGroup: grp.label,
+                distance: item.d,
+                stroke: item.s
+              });
+              created++;
+            });
+          });
+          if (includeRelays) {
+            grp.relays.forEach(rel => {
+              grp.genders.forEach(gender => {
+                state.events.push({
+                  id: uid('ev'),
+                  num: nextNum++,
+                  name: rel.label,
+                  gender,
+                  ageGroup: grp.label,
+                  distance: rel.d,
+                  stroke: rel.s
+                });
+                created++;
+              });
+            });
+          }
+        });
+
+        saveState();
+        renderAll();
+        closeModal('modal-sfi');
+        toast(`Created ${created} SFI standard events!`, 'success');
+      });
       document.getElementById('btn-open-add-entry').addEventListener('click', () => {
         if (!state.events.length) {
           toast('Please add at least one event first.', 'warning');
