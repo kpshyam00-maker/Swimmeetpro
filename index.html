@@ -982,7 +982,7 @@
               <option value="all">All Teams / Clubs</option>
             </select>
             <select id="startlist-sort" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
-              <option value="event">Sort: Event # → Seed Time</option>
+              <option value="event">Order: Event-Wise (50m Free → 100m Free...)</option>
               <option value="group">Sort: Group Wise → Event #</option>
               <option value="age-asc">Sort: Age (Low → High)</option>
               <option value="age-desc">Sort: Age (High → Low)</option>
@@ -1041,7 +1041,7 @@
               <option value="all">All Groups</option>
             </select>
             <select id="heatlist-sort" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
-              <option value="event">Order: Event #</option>
+              <option value="event">Order: Event-Wise (50m Free → 100m Free...)</option>
               <option value="group">Order: Group Wise</option>
             </select>
             <select id="heatlist-event-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none">
@@ -2419,11 +2419,11 @@
           if (s.includes('medley')) return 60;
           return 50;
         }
-        if (s.includes('freestyle')) return 10;
-        if (s.includes('backstroke')) return 20;
-        if (s.includes('breaststroke')) return 30;
-        if (s.includes('butterfly')) return 40;
-        if (/\bim\b/.test(s)) return 45;
+        if (s.includes('freestyle') || /\bfree\b/.test(s)) return 10;
+        if (s.includes('backstroke') || /\bback\b/.test(s)) return 20;
+        if (s.includes('breaststroke') || /\bbreast\b/.test(s)) return 30;
+        if (s.includes('butterfly') || /\bfly\b/.test(s)) return 40;
+        if (/\bim\b|medley/.test(s)) return 45;
         return 70;
       }
 
@@ -2452,8 +2452,12 @@
           const sa = getStrokeSortRank(a);
           const sb = getStrokeSortRank(b);
           if (sa !== sb) return sa - sb;
-          const da = Number(a.distance) || 0;
-          const db = Number(b.distance) || 0;
+          const extractD = (ev) => {
+            const m = String(ev.name || '').match(/\b(25|50|100|200|400|800|1500)\b/);
+            return m ? parseInt(m[1], 10) : (Number(ev.distance) || 0);
+          };
+          const da = extractD(a);
+          const db = extractD(b);
           if (da !== db) return da - db;
           const ga = getGroupSortRank(a.ageGroup);
           const gb = getGroupSortRank(b.ageGroup);
