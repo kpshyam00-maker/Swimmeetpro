@@ -1888,7 +1888,7 @@
 
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-xs text-slate-400 no-print">
-    SwimMeet Pro v2.0 — Local browser meet manager with auto-saved state. All Excel &amp; generic files are processed directly on your device.
+    SwimMeet Pro v3.1 (Event-Wise Order) — Local browser meet manager with auto-saved state. All Excel &amp; generic files are processed directly on your device.
   </footer>
 
   <!-- ==================== MODAL: ADD EVENT ==================== -->
@@ -2467,10 +2467,15 @@
           if (gDiff !== 0) return gDiff;
           return String(a.ageGroup || '').localeCompare(String(b.ageGroup || ''));
         });
+        let changed = 0;
         state.events.forEach((ev, idx) => {
-          ev.num = idx + 1;
+          const want = idx + 1;
+          if (Number(ev.num) !== want) {
+            ev.num = want;
+            changed++;
+          }
         });
-        return state.events.length;
+        return changed;
       }
 
             function ageFitsEventGroup(ageVal, evAgeGroup) {
@@ -4482,7 +4487,11 @@
 
       function renderAll() {
         if (typeof sortEventsByStrokeRestOrder === 'function') {
-          sortEventsByStrokeRestOrder();
+          const renumCount = sortEventsByStrokeRestOrder();
+          if (renumCount > 0 && !window.__isApplyingCloudState) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            if (typeof scheduleCloudPush === 'function') scheduleCloudPush();
+          }
         }
         updateHeaderAndPrintMeta();
         renderKPIs();
@@ -7471,7 +7480,7 @@ Password: ${u.password}`;
           state.events = state.events.filter(ev => !toRemoveIds.has(ev.id));
         }
         if (typeof sortEventsByStrokeRestOrder === 'function') {
-          sortEventsByStrokeRestOrder();
+          fixed += sortEventsByStrokeRestOrder();
         }
         if (fixed > 0) saveState();
       })();
