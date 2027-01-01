@@ -2575,7 +2575,7 @@
           const sb = getStrokeSortRank(b);
           if (sa !== sb) return sa - sb;
           const extractD = (ev) => {
-            const m = String(ev.name || '').match(/\b(25|50|100|200|400|800|1500)\b/);
+            const m = String(ev.name || '').match(/(?:^|\D)(25|50|100|200|400|800|1500)(?=\s*m\b|\D|$)/i);
             return m ? parseInt(m[1], 10) : (Number(ev.distance) || 0);
           };
           const da = extractD(a);
@@ -2620,7 +2620,7 @@
 
       function parseEventDetails(rawEvent, rawGender, rawAgeGroup) {
         const sText = String(rawEvent || '').trim();
-        const distMatch = sText.match(/\b(25|50|100|200|400|800|1500)\b/);
+        const distMatch = sText.match(/(?:^|\D)(25|50|100|200|400|800|1500)(?=\s*m\b|\D|$)/i);
         const distance = distMatch ? parseInt(distMatch[1], 10) : 50;
         const norm = normalizeText(sText);
         let stroke = 'Freestyle';
@@ -4902,7 +4902,7 @@
           }
           // Relaxed fallback: match by Distance + Stroke + Gender + Canonical Group Key
           const normEv = normalizeText(row.rawEvent);
-          const dMatch = normEv.match(/\b(25|50|100|200|400|800|1500)\b/);
+          const dMatch = normEv.match(/(?:^|\D)(25|50|100|200|400|800|1500)(?=\s*m\b|\D|$)/i);
           const rowDist = dMatch ? parseInt(dMatch[1], 10) : null;
           const rowGenLabel = row.gender === 'F' ? 'Girls' : 'Boys';
           const rowGk = extractGroupKey(row.rawAgeGroup) || extractGroupKey(row.rawEvent);
@@ -7725,7 +7725,7 @@ Password: ${u.password}`;
         const clean = String(line || '').trim();
         if (!clean || clean.length < 4) return null;
         const norm = normalizeText(clean);
-        const distMatch = norm.match(/\b(25|50|100|200|400|800|1500)\b/);
+        const distMatch = norm.match(/(?:^|\D)(25|50|100|200|400|800|1500)(?=\s*m\b|\D|$)/i);
         const rowDist = distMatch ? parseInt(distMatch[1], 10) : null;
         const rowIsRelay = /\brelay\b|\b4\s*x\s*\d+/i.test(norm);
         const rowIsFemale = /\bgirls\b|\bwomen\b|\bfemale\b|\bgirl\b/.test(norm);
