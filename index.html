@@ -873,6 +873,10 @@
               <select id="map-age" class="map-select w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white"></select>
             </div>
             <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">DOB (Auto Age/Group)</label>
+              <select id="map-dob" class="map-select w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white"></select>
+            </div>
+            <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Seed Time</label>
               <select id="map-time" class="map-select w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white"></select>
             </div>
@@ -3994,7 +3998,7 @@
         const optHtml = '<option value="">-- Not mapped --</option>' +
           headers.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join('');
 
-        ['map-name', 'map-event', 'map-agegroup', 'map-team', 'map-gender', 'map-age', 'map-time'].forEach(id => {
+        ['map-name', 'map-event', 'map-agegroup', 'map-team', 'map-gender', 'map-age', 'map-dob', 'map-time'].forEach(id => {
           document.getElementById(id).innerHTML = optHtml;
         });
 
@@ -4003,8 +4007,77 @@
         document.getElementById('map-agegroup').value = guessHeader(headers, [/age\s*group/, /^group$/i, /category/, /division/, /^class$/i]);
         document.getElementById('map-team').value = guessHeader(headers, [/team/, /club/, /school/, /academy/, /org/]);
         document.getElementById('map-gender').value = guessHeader(headers, [/gender/, /^sex$/, /^m\/f$/]);
-        document.getElementById('map-age').value = guessHeader(headers, [/^age$/i, /dob/]);
+        document.getElementById('map-age').value = guessHeader(headers, [/^age$/i, /yrs/i, /years/i]);
+        document.getElementById('map-dob').value = guessHeader(headers, [/dob/i, /d\.?o\.?b/i, /date\s*of\s*birth/i, /birth\s*date/i, /birthdate/i]);
         document.getElementById('map-time').value = guessHeader(headers, [/seed/, /entry\s*time/, /^time$/, /pb/, /best/]);
+      }
+
+      function getMeetReferenceYear() {
+        const dStr = String((state.meet && state.meet.date) || '');
+        const ym = dStr.match(/(20\d{2}|19\d{2})/);
+        return ym ? parseInt(ym[1], 10) : new Date().getFullYear();
+      }
+
+      function parseDobToBirthYear(rawDob) {
+        if (rawDob === null || rawDob === undefined || rawDob === '') return null;
+        // Excel serial date number (typically 18000..60000 for years 1949..2064)
+        if (typeof rawDob === 'number' && rawDob > 10000 && rawDob < 80000) {
+          const excelEpoch = new Date(Date.UTC(1899, 11, 30));
+          const dt = new Date(excelEpoch.getTime() + rawDob * 86400000);
+          const y = dt.getUTCFullYear();
+          return (y >= 1930 && y <= 2030) ? y : null;
+        }
+        const s = String(rawDob).trim();
+        if (!s) return null;
+        // Pure numeric string representing Excel serial date
+        if (/^\d{5}(\.\d+)?$/.test(s)) {
+          const serial = parseFloat(s);
+          const excelEpoch = new Date(Date.UTC(1899, 11, 30));
+          const dt = new Date(excelEpoch.getTime() + serial * 86400000);
+          const y = dt.getUTCFullYear();
+          return (y >= 1930 && y <= 2030) ? y : null;
+        }
+        // YYYY-MM-DD or YYYY/MM/DD
+        let m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+        if (m) {
+          const y = parseInt(m[1], 10);
+          return (y >= 1930 && y <= 2030) ? y : null;
+        }
+        // DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY
+        m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/);
+        if (m) {
+          let y = parseInt(m[3], 10);
+          if (y < 100) y += (y <= 30 ? 2000 : 1900);
+          return (y >= 1930 && y <= 2030) ? y : null;
+        }
+        // Text dates like "12 May 2013" or fallback Date.parse
+        const parsed = new Date(s);
+        if (!isNaN(parsed.getTime())) {
+          const y = parsed.getFullYear();
+          return (y >= 1930 && y <= 2030) ? y : null;
+        }
+        const anyYear = s.match(/(19\d{2}|20\d{2})/);
+        return anyYear ? parseInt(anyYear[1], 10) : null;
+      }
+
+      function computeAgeFromDob(rawDob) {
+        const birthYear = parseDobToBirthYear(rawDob);
+        if (!birthYear) return null;
+        const refYear = getMeetReferenceYear();
+        const age = refYear - birthYear;
+        return (age >= 3 && age <= 99) ? age : null;
+      }
+
+      function inferSfiGroupFromAge(ageNum) {
+        const a = parseInt(ageNum, 10);
+        if (isNaN(a) || a <= 0) return '';
+        if (a >= 19) return 'Senior / Open';
+        if (a >= 17) return 'Group I (A) (17-18 yrs)';
+        if (a >= 15) return 'Group I (B) (15-16 yrs)';
+        if (a >= 13) return 'Group II (13-14 yrs)';
+        if (a >= 11) return 'Group III (11-12 yrs)';
+        if (a >= 9) return 'Group IV (9-10 yrs)';
+        return 'Group V (8 & Under)';
       }
 
       function recomputeImportPreview() {
@@ -4014,19 +4087,41 @@
         const colTeam = document.getElementById('map-team').value;
         const colGender = document.getElementById('map-gender').value;
         const colAge = document.getElementById('map-age').value;
+        const colDobEl = document.getElementById('map-dob');
+        const colDob = colDobEl ? colDobEl.value : '';
         const colTime = document.getElementById('map-time').value;
 
         mappedPreview = parsedRows
           .map((row, idx) => {
             const name = colName ? String(row[colName] ?? '').trim() : '';
             const rawEvent = colEvent ? String(row[colEvent] ?? '').trim() : '';
-            const rawAgeGroup = colAgeGroup ? String(row[colAgeGroup] ?? '').trim() : '';
+            let rawAgeGroup = colAgeGroup ? String(row[colAgeGroup] ?? '').trim() : '';
             const team = colTeam ? String(row[colTeam] ?? '').trim() : '';
             const genderRaw = colGender ? String(row[colGender] ?? '').trim() : '';
-            const age = colAge ? String(row[colAge] ?? '').trim() : '';
+            const rawAgeVal = colAge ? row[colAge] : '';
+            const rawDobVal = colDob ? row[colDob] : '';
             const seedTime = colTime ? String(row[colTime] ?? '').trim() : 'NT';
 
             if (!name && !rawEvent) return null;
+
+            // Compute numeric age: prefer direct Age column, fallback to DOB column (or DOB inside Age column!)
+            let ageNum = null;
+            const ageStr = rawAgeVal !== null && rawAgeVal !== undefined ? String(rawAgeVal).trim() : '';
+            if (/^\d{1,2}$/.test(ageStr)) {
+              ageNum = parseInt(ageStr, 10);
+            } else if (rawDobVal !== '' && rawDobVal !== null && rawDobVal !== undefined) {
+              ageNum = computeAgeFromDob(rawDobVal);
+            } else if (ageStr) {
+              ageNum = computeAgeFromDob(ageStr);
+            }
+
+            const age = ageNum !== null ? String(ageNum) : ageStr;
+
+            // If Group column is blank, auto-infer SFI group from Age / DOB!
+            if (!rawAgeGroup && ageNum !== null) {
+              rawAgeGroup = inferSfiGroupFromAge(ageNum);
+            }
+
             const matched = matchEventForRow(rawEvent, genderRaw, age, rawAgeGroup);
             let gender = 'M';
             if (/^f|girl|women/i.test(genderRaw)) gender = 'F';
@@ -4038,7 +4133,7 @@
               name,
               team: team || 'Unattached',
               gender,
-              age: age ? parseInt(age, 10) || age : '',
+              age: ageNum !== null ? ageNum : (age ? parseInt(age, 10) || age : ''),
               rawAgeGroup,
               rawEvent,
               seedTime: seedTime || 'NT',
