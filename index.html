@@ -2699,7 +2699,7 @@
 
           score += 6; // Distance + Stroke confirmed
 
-          const rowIsFemale = /^f|girl|women/.test(normGender) || /\bgirls\b|\bwomen\b/.test(norm);
+          const rowIsFemale = /^(f|g|w)\b|fem|girl|girsl|wom|lad/.test(normGender) || /\b(female|girls?|girsl|women|ladies)\b/.test(norm);
           const rowIsMale = /^m|boy|men/.test(normGender) || /\bboys\b|\bmen\b/.test(norm);
           if (evGender === 'girls' && rowIsFemale) score += 4;
           else if (evGender === 'boys' && rowIsMale) score += 4;
@@ -4232,7 +4232,7 @@
         document.getElementById('map-event').value = guessHeader(headers, [/event\s*#|ev\s*#/, /event\s*code/, /event\s*name/, /^event$/i, /race/]);
         document.getElementById('map-agegroup').value = guessHeader(headers, [/age\s*group/, /^group$/i, /category/, /division/, /^class$/i]);
         document.getElementById('map-team').value = guessHeader(headers, [/team/, /club/, /school/, /academy/, /org/]);
-        document.getElementById('map-gender').value = guessHeader(headers, [/gender/, /^sex$/, /^m\/f$/]);
+        document.getElementById('map-gender').value = guessHeader(headers, [/gender/i, /\bsex\b/i, /m\s*\/\s*f/i, /b\s*\/\s*g/i, /boys?\s*\/\s*girls?/i, /male\s*\/\s*female/i]);
         document.getElementById('map-age').value = guessHeader(headers, [/^age$/i, /yrs/i, /years/i]);
         document.getElementById('map-dob').value = guessHeader(headers, [/dob/i, /d\.?o\.?b/i, /date\s*of\s*birth/i, /birth\s*date/i, /birthdate/i]);
         document.getElementById('map-time').value = guessHeader(headers, [/seed/, /entry\s*time/, /^time$/, /pb/, /best/]);
@@ -4312,6 +4312,35 @@
         return 'Group V (8 & Under)';
       }
 
+      function detectRowGender(genderRaw, rawEvent, rawAgeGroup, matched) {
+        const gClean = String(genderRaw || '').replace(/[^a-z]/gi, '').toLowerCase();
+        const combined = `${genderRaw || ''} ${rawEvent || ''} ${rawAgeGroup || ''}`.toLowerCase();
+
+        // Strong explicit Female checks in Gender column
+        if (gClean) {
+          if (/^(f|fem|female|females|g|girl|girls|girsl|w|wm|woman|women|lady|ladies|feamle)$/.test(gClean) ||
+              gClean.startsWith('fem') || gClean.includes('girl') || gClean.includes('girsl') || gClean.includes('woman') || gClean.includes('women') || gClean.includes('lady')) {
+            return 'F';
+          }
+          if (/^(m|male|males|b|boy|boys|man|men|gentleman|gentlemen)$/.test(gClean) ||
+              gClean.startsWith('mal') || gClean.includes('boy')) {
+            return 'M';
+          }
+        }
+
+        // Check Event Name & Group/Category columns when Gender column is blank/ambiguous
+        if (/\b(female|females|girl|girls|girsl|woman|women|lady|ladies|feamle)\b/i.test(combined)) {
+          return 'F';
+        }
+        if (/\b(male|males|boy|boys|men|man)\b/i.test(combined)) {
+          return 'M';
+        }
+
+        // Fallback to matched event gender
+        if (matched && matched.gender === 'Girls') return 'F';
+        return 'M';
+      }
+
       function recomputeImportPreview() {
         const colName = document.getElementById('map-name').value;
         const colEvent = document.getElementById('map-event').value;
@@ -4362,7 +4391,9 @@
             const ageForMatch = ageNum !== null ? String(ageNum) : ageStr;
             // First try matching existing Event Program events using TRUE Excel group (blank if missing) + numeric Age/DOB!
             // This ensures age 16, age 17, and "16-17" ALL match the existing "16-17" event instead of splitting!
-            let matched = matchEventForRow(rawEvent, genderRaw, ageForMatch, rawAgeGroup);
+            const rawGrpForGender = colAgeGroup ? String(row[colAgeGroup] ?? '').trim() : '';
+            const preGender = detectRowGender(genderRaw, rawEvent, rawGrpForGender, null);
+            let matched = matchEventForRow(rawEvent, preGender === 'F' ? 'Girls' : (genderRaw || 'Boys'), ageForMatch, rawAgeGroup);
 
             // Only infer default SFI group when NO existing range event matched
             if (!rawAgeGroup) {
@@ -4372,10 +4403,8 @@
                 rawAgeGroup = inferSfiGroupFromAge(ageNum);
               }
             }
-            let gender = 'M';
-            if (/^f|girl|women/i.test(genderRaw)) gender = 'F';
-            else if (/^m|boy|men/i.test(genderRaw)) gender = 'M';
-            else if (matched && matched.gender === 'Girls') gender = 'F';
+            const rawGrpOrig = colAgeGroup ? String(row[colAgeGroup] ?? '').trim() : '';
+            const gender = detectRowGender(genderRaw, rawEvent, rawGrpOrig, matched);
 
             return {
               idx: idx + 1,
