@@ -761,6 +761,12 @@
             <button id="btn-open-order-img" type="button" title="Upload an Order of Events photo/screenshot to auto-reorder your events" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
               <i data-lucide="scan-text" class="w-3.5 h-3.5"></i> Order from Image
             </button>
+            <button id="btn-download-order-xlsx" type="button" title="Download only the Order of Events schedule as Excel (.xlsx)" class="px-3 py-2 bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Order of Events (.xlsx)
+            </button>
+            <button id="btn-print-order-events" type="button" title="Print / Save PDF of only the Order of Events schedule" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Order
+            </button>
             <button id="btn-open-add-event" class="px-3.5 py-2 bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Event
             </button>
@@ -7873,6 +7879,108 @@ Password: ${u.password}`;
         document.getElementById('modal-order-image').classList.add('hidden');
         toast(`Applied Order of Events from image! (${pendingOrderEventIds.length} events reordered)`, 'success');
       });
+
+      // ==================== DOWNLOAD / PRINT ORDER OF EVENTS ONLY ====================
+      const btnDlOrderXlsx = document.getElementById('btn-download-order-xlsx');
+      if (btnDlOrderXlsx) {
+        btnDlOrderXlsx.addEventListener('click', () => {
+          if (!state.events.length) {
+            toast('No events to download yet.', 'warning');
+            return;
+          }
+          const lanes = Number(state.meet.lanes) || 8;
+          const sorted = [...state.events].sort((a, b) => Number(a.num) - Number(b.num));
+          const rows = sorted.map(ev => {
+            const evEntries = state.entries.filter(e => e.eventId === ev.id);
+            const ages = evEntries.map(e => parseInt(e.age, 10)).filter(a => !isNaN(a) && a > 0 && a < 100);
+            const ageRange = ages.length
+              ? (Math.min(...ages) === Math.max(...ages) ? `${Math.min(...ages)} yrs` : `${Math.min(...ages)}–${Math.max(...ages)} yrs`)
+              : '—';
+            return {
+              'Event #': ev.num,
+              'Event Name': ev.name,
+              'Gender': ev.gender,
+              'Age Group': ev.ageGroup,
+              'Age': ageRange,
+              'Distance (m)': ev.distance || '',
+              'Stroke': ev.stroke || '',
+              'Entries': evEntries.length,
+              'Heats': evEntries.length > 0 ? Math.ceil(evEntries.length / lanes) : 0
+            };
+          });
+          if (typeof XLSX === 'undefined') {
+            toast('Excel library not loaded. Check internet connection.', 'error');
+            return;
+          }
+          const wb = XLSX.utils.book_new();
+          const ws = XLSX.utils.json_to_sheet(rows);
+          ws['!cols'] = [{ wch: 9 }, { wch: 24 }, { wch: 10 }, { wch: 24 }, { wch: 12 }, { wch: 13 }, { wch: 15 }, { wch: 9 }, { wch: 8 }];
+          XLSX.utils.book_append_sheet(wb, ws, 'Order of Events');
+          const safeName = String(state.meet.name || 'SwimMeet').replace(/[^a-z0-9]+/gi, '_').slice(0, 40);
+          XLSX.writeFile(wb, `${safeName}_Order_of_Events.xlsx`);
+          toast(`Downloaded Order of Events (${rows.length} events)!`, 'success');
+        });
+      }
+
+      const btnPrintOrder = document.getElementById('btn-print-order-events');
+      if (btnPrintOrder) {
+        btnPrintOrder.addEventListener('click', () => {
+          if (!state.events.length) {
+            toast('No events to print yet.', 'warning');
+            return;
+          }
+          const lanes = Number(state.meet.lanes) || 8;
+          const sorted = [...state.events].sort((a, b) => Number(a.num) - Number(b.num));
+          const m = state.meet || {};
+          const win = window.open('', '_blank', 'width=900,height=700');
+          if (!win) {
+            toast('Popup blocked! Allow popups to print Order of Events.', 'warning');
+            return;
+          }
+          const rowsHtml = sorted.map(ev => {
+            const evEntries = state.entries.filter(e => e.eventId === ev.id);
+            const ages = evEntries.map(e => parseInt(e.age, 10)).filter(a => !isNaN(a) && a > 0 && a < 100);
+            const ageRange = ages.length
+              ? (Math.min(...ages) === Math.max(...ages) ? `${Math.min(...ages)} yrs` : `${Math.min(...ages)}–${Math.max(...ages)} yrs`)
+              : '—';
+            const heats = evEntries.length > 0 ? Math.ceil(evEntries.length / lanes) : 0;
+            return `<tr>
+              <td style="text-align:center;font-weight:700;">#${ev.num}</td>
+              <td style="font-weight:700;">${escapeHtml(ev.name)}</td>
+              <td style="text-align:center;">${escapeHtml(ev.gender)}</td>
+              <td>${escapeHtml(ev.ageGroup)}</td>
+              <td style="text-align:center;">${ageRange}</td>
+              <td style="text-align:center;">${evEntries.length}</td>
+              <td style="text-align:center;">${heats}</td>
+            </tr>`;
+          }).join('');
+          win.document.write(`<!DOCTYPE html><html><head><title>Order of Events — ${escapeHtml(m.name || 'SwimMeet')}</title>
+            <style>
+              body { font-family: Arial, sans-serif; margin: 18px; color: #0f172a; }
+              .hdr { text-align: center; border-bottom: 2px solid #0c4a6e; padding-bottom: 8px; margin-bottom: 14px; }
+              .hdr h1 { margin: 0; font-size: 18px; color: #0c4a6e; text-transform: uppercase; }
+              .hdr h2 { margin: 4px 0 2px; font-size: 14px; letter-spacing: 0.1em; }
+              .hdr p { margin: 0; font-size: 11px; color: #475569; }
+              table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+              th, td { border: 1px solid #cbd5e1; padding: 6px 8px; }
+              th { background: #0c4a6e; color: #fff; text-transform: uppercase; font-size: 10px; letter-spacing: 0.04em; }
+              tr:nth-child(even) td { background: #f8fafc; }
+              @media print { @page { size: A4 portrait; margin: 10mm; } }
+            </style></head><body>
+            <div class="hdr">
+              <h1>${escapeHtml(m.name || 'Swimming Meet')}</h1>
+              <h2>ORDER OF EVENTS</h2>
+              <p>${escapeHtml(m.venue || '')}${m.date ? ' • ' + escapeHtml(m.date) : ''}${m.course ? ' • ' + escapeHtml(m.course) : ''}${m.host ? ' • ' + escapeHtml(m.host) : ''}</p>
+            </div>
+            <table>
+              <thead><tr><th>EV #</th><th>Event Name</th><th>Gender</th><th>Age Group</th><th>Age</th><th>Entries</th><th>Heats</th></tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+            <script>window.onload=function(){window.print();};<\/script>
+          </body></html>`);
+          win.document.close();
+        });
+      }
 
       // Initial render gated by auth session + start live cloud sync
       applySessionUI(getCurrentUser());
