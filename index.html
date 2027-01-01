@@ -2397,13 +2397,18 @@
       function ageFitsEventGroup(ageVal, evAgeGroup) {
         const age = parseInt(ageVal, 10);
         if (Number.isNaN(age)) return false;
-        const g = String(evAgeGroup || '');
-        const r = g.match(/(\d{1,2})\s*[-–]\s*(\d{1,2})/);
+        const g = String(evAgeGroup || '').trim();
+        const r = g.match(/(\d{1,2})\s*[-–to]+\s*(\d{1,2})/i);
         if (r) {
-          return age >= parseInt(r[1], 10) && age <= parseInt(r[2], 10);
+          const lo = Math.min(parseInt(r[1], 10), parseInt(r[2], 10));
+          const hi = Math.max(parseInt(r[1], 10), parseInt(r[2], 10));
+          return age >= lo && age <= hi;
         }
-        const u = g.match(/(?:u|under)\s*[-.]?\s*(\d{1,2})/i);
-        if (u) return age <= parseInt(u[1], 10);
+        const plus = g.match(/(\d{1,2})\s*(?:\+|&\s*(?:above|over)|and\s*(?:above|over))/i);
+        if (plus) return age >= parseInt(plus[1], 10);
+        const u = g.match(/(?:u|under|below)\s*[-.]?\s*(\d{1,2})|(\d{1,2})\s*(?:&|and)\s*under/i);
+        if (u) return age <= parseInt(u[1] || u[2], 10);
+        if (/^(senior|open|sr)$/i.test(g)) return age >= 18;
         return false;
       }
 
@@ -2504,8 +2509,8 @@
             // Different specific age groups: do NOT misroute into wrong group event!
             return;
           } else if (ageFitsEventGroup(rawAge, ev.ageGroup)) {
-            // Numeric age falls inside event's age group range (e.g. age 13 -> Group II (12-14))
-            score += 4;
+            // Numeric age falls inside event's age group range (e.g. age 16 or 17 -> 16-17)
+            score += 6;
           } else if (evGroupKey === 'open') {
             score += 1; // Slight fallback preference for Open when no specific group matches
           }
@@ -4139,12 +4144,25 @@
             if (isGenderOnlyText(rawAgeGroup)) {
               rawAgeGroup = '';
             }
-            // If Group column is blank (or was gender-only), auto-infer SFI group from Age / DOB!
-            if (!rawAgeGroup && ageNum !== null) {
-              rawAgeGroup = inferSfiGroupFromAge(ageNum);
+            // Also strip pure single-number group text (e.g. "16") into numeric age so it merges into range events like "16-17"!
+            if (/^\d{1,2}$/.test(rawAgeGroup)) {
+              if (ageNum === null) ageNum = parseInt(rawAgeGroup, 10);
+              rawAgeGroup = '';
             }
 
-            const matched = matchEventForRow(rawEvent, genderRaw, age, rawAgeGroup);
+            const ageForMatch = ageNum !== null ? String(ageNum) : ageStr;
+            // First try matching existing Event Program events using TRUE Excel group (blank if missing) + numeric Age/DOB!
+            // This ensures age 16, age 17, and "16-17" ALL match the existing "16-17" event instead of splitting!
+            let matched = matchEventForRow(rawEvent, genderRaw, ageForMatch, rawAgeGroup);
+
+            // Only infer default SFI group when NO existing range event matched
+            if (!rawAgeGroup) {
+              if (matched && matched.ageGroup && !isGenderOnlyText(matched.ageGroup)) {
+                rawAgeGroup = matched.ageGroup;
+              } else if (ageNum !== null) {
+                rawAgeGroup = inferSfiGroupFromAge(ageNum);
+              }
+            }
             let gender = 'M';
             if (/^f|girl|women/i.test(genderRaw)) gender = 'F';
             else if (/^m|boy|men/i.test(genderRaw)) gender = 'M';
@@ -4679,31 +4697,55 @@
         let imported = 0;
         let createdEvents = 0;
 
-        mappedPreview.forEach(r => {
+        // Process rows with explicit range groups (e.g. "16-17", "Group II") FIRST so single-age rows ("16", "17") merge right into them!
+        const hasRangeText = (txt) => /\d{1,2}\s*[-–to]+\s*\d{1,2}|group|grp|under|u\s*-?\s*\d/i.test(String(txt || ''));
+        const orderedRows = [...mappedPreview].sort((a, b) => {
+          const ar = hasRangeText(a.rawAgeGroup) ? 0 : 1;
+          const br = hasRangeText(b.rawAgeGroup) ? 0 : 1;
+          return ar - br;
+        });
+
+        orderedRows.forEach(r => {
           const evText = String(r.rawEvent || '').trim();
           if (!r.name || !evText) return;
 
           const genderLabel = r.gender === 'F' ? 'Girls' : 'Boys';
-          const cleanedDirectGrp = isGenderOnlyText(r.rawAgeGroup) ? '' : String(r.rawAgeGroup || '').trim();
-          const autoGrpFromAge = (r.age && !isNaN(parseInt(r.age, 10))) ? inferSfiGroupFromAge(parseInt(r.age, 10)) : '';
-          const groupLabel = cleanedDirectGrp || autoGrpFromAge || getPreviewRowGroupLabel(r) || 'Open';
+          const cleanedRaw = isGenderOnlyText(r.rawAgeGroup) || /^\d{1,2}$/.test(String(r.rawAgeGroup || '').trim())
+            ? ''
+            : String(r.rawAgeGroup || '').trim();
+          const swimmerAge = (r.age !== '' && !isNaN(parseInt(r.age, 10))) ? parseInt(r.age, 10) : null;
           const keyName = evText.toLowerCase();
-          const keyGroup = groupLabel.toLowerCase();
+          const rawGrpKey = extractGroupKey(cleanedRaw);
 
-          // Reuse exact same Excel event (same name + gender + group) if already created
-          let targetEv = state.events.find(e =>
-            e.name.trim().toLowerCase() === keyName &&
-            e.gender === genderLabel &&
-            (e.ageGroup || '').trim().toLowerCase() === keyGroup
-          );
+          // 1) Try finding an existing event with SAME Event Name + Gender that matches EITHER:
+          //    - Same group key / exact label (e.g. "16-17" == "16-17")
+          //    - OR swimmer's numeric age fits inside that event's range (e.g. 16 or 17 -> "16-17"!)
+          let targetEv = state.events.find(e => {
+            if (e.name.trim().toLowerCase() !== keyName || e.gender !== genderLabel) return false;
+            const eGrpKey = extractGroupKey(e.ageGroup);
+            if (cleanedRaw && (e.ageGroup || '').trim().toLowerCase() === cleanedRaw.toLowerCase()) return true;
+            if (rawGrpKey && eGrpKey && rawGrpKey === eGrpKey) return true;
+            if (swimmerAge !== null && ageFitsEventGroup(swimmerAge, e.ageGroup)) return true;
+            return false;
+          });
+
+          // 2) Fallback: also check smart matchEventForRow (handles slight name variations like "50 Free" vs "50m Freestyle")
+          if (!targetEv) {
+            const smartMatch = matchEventForRow(evText, r.gender, swimmerAge !== null ? String(swimmerAge) : '', cleanedRaw);
+            if (smartMatch && smartMatch.gender === genderLabel) {
+              targetEv = smartMatch;
+            }
+          }
 
           if (!targetEv) {
+            const autoGrpFromAge = swimmerAge !== null ? inferSfiGroupFromAge(swimmerAge) : '';
+            const groupLabel = cleanedRaw || autoGrpFromAge || getPreviewRowGroupLabel(r) || 'Open';
             const nextNum = state.events.length ? Math.max(...state.events.map(e => Number(e.num))) + 1 : 1;
             const parsed = parseEventDetails(evText, r.gender, groupLabel);
             targetEv = {
               id: uid('ev'),
               num: nextNum,
-              name: evText, // Keep exact Excel event name as-is!
+              name: evText,
               gender: genderLabel,
               ageGroup: groupLabel,
               distance: parsed.distance,
