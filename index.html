@@ -2379,19 +2379,37 @@
       function extractGroupKey(text) {
         const t = String(text || '').toLowerCase().trim();
         if (!t) return '';
-        const iaMatch = t.match(/(?:group|grp|g)?\s*[-.]?\s*(?:i|1)\s*[-.(]?\s*([ab])\s*[)]?/i);
+        const iaMatch = t.match(/\b(?:group|grp|g)?\s*[-.]?\s*(?:i|1)\s*[-.(]?\s*([ab])\s*[)]?\b/i);
         if (iaMatch) return 'group-i-' + iaMatch[1].toLowerCase();
-        const gMatch = t.match(/(?:group|grp|g)\s*[-.]?\s*(iv|iii|ii|i|v|1|2|3|4|5)/i);
+        const gMatch = t.match(/\b(?:group|grp|g)\s*[-.]?\s*(iv|iii|ii|i|v|1|2|3|4|5)\b/i);
         if (gMatch) {
           const roman = { '1': 'i', '2': 'ii', '3': 'iii', '4': 'iv', '5': 'v' };
           return 'group-' + (roman[gMatch[1].toLowerCase()] || gMatch[1].toLowerCase());
         }
-        const uMatch = t.match(/(?:u|under)\s*[-.]?\s*(\d{1,2})/i);
+        const uMatch = t.match(/\b(?:u|under)\s*[-.]?\s*(\d{1,2})\b/i);
         if (uMatch) return 'u-' + uMatch[1];
-        const rMatch = t.match(/(\d{1,2})\s*[-–to]+\s*(\d{1,2})/i);
+        if (/\bopen\b|\bsenior\b|\bsr\b/i.test(t)) return 'open';
+        const rMatch = t.match(/\b(\d{1,2})\s*[-–to]+\s*(\d{1,2})\b/i);
         if (rMatch) return `range-${rMatch[1]}-${rMatch[2]}`;
-        if (/open|senior|sr/i.test(t)) return 'open';
         return '';
+      }
+
+      function canonicalizeGroupLabel(label) {
+        const raw = String(label || '').trim();
+        if (!raw) return '';
+        const k = extractGroupKey(raw);
+        const map = {
+          'group-i-a': 'Group I (A) (17-18 yrs)',
+          'group-i-b': 'Group I (B) (15-16 yrs)',
+          'group-ii': 'Group II (13-14 yrs)',
+          'group-iii': 'Group III (11-12 yrs)',
+          'group-iv': 'Group IV (9-10 yrs)',
+          'group-v': 'Group V (8 & Under)',
+          'open': 'Senior / Open'
+        };
+        if (map[k]) return map[k];
+        // Clean inconsistent en-dashes and "Yrs" casing for custom ranges like "16–17 Yrs" -> "16-17 yrs"
+        return raw.replace(/[–—]/g, '-').replace(/\bYrs\b/g, 'yrs').replace(/\s+/g, ' ').trim();
       }
 
       function ageFitsEventGroup(ageVal, evAgeGroup) {
@@ -2406,7 +2424,7 @@
         }
         const plus = g.match(/(\d{1,2})\s*(?:\+|&\s*(?:above|over)|and\s*(?:above|over))/i);
         if (plus) return age >= parseInt(plus[1], 10);
-        const u = g.match(/(?:u|under|below)\s*[-.]?\s*(\d{1,2})|(\d{1,2})\s*(?:&|and)\s*under/i);
+        const u = g.match(/(?:u|under|below)\s*[-.]?\s*(\d{1,2})|(\d{1,2})\s*(?:&|\band\b)\s*under/i);
         if (u) return age <= parseInt(u[1] || u[2], 10);
         if (/^(senior|open|sr)$/i.test(g)) return age >= 18;
         return false;
@@ -2414,21 +2432,21 @@
 
       function parseEventDetails(rawEvent, rawGender, rawAgeGroup) {
         const sText = String(rawEvent || '').trim();
-        const distMatch = sText.match(/(25|50|100|200|400|800|1500)/);
+        const distMatch = sText.match(/\b(25|50|100|200|400|800|1500)\b/);
         const distance = distMatch ? parseInt(distMatch[1], 10) : 50;
         const norm = normalizeText(sText);
         let stroke = 'Freestyle';
         if (norm.includes('backstroke')) stroke = 'Backstroke';
         else if (norm.includes('breaststroke')) stroke = 'Breaststroke';
         else if (norm.includes('butterfly')) stroke = 'Butterfly';
-        else if (/im/.test(norm)) stroke = 'IM';
+        else if (/\bim\b/.test(norm)) stroke = 'IM';
         else if (norm.includes('freestyle')) stroke = 'Freestyle';
-        else stroke = sText.replace(/(25|50|100|200|400|800|1500)m?/gi, '').trim() || 'Freestyle';
+        else stroke = sText.replace(/\b(25|50|100|200|400|800|1500)m?\b/gi, '').trim() || 'Freestyle';
 
         let gender = 'Boys';
         const gNorm = normalizeText(rawGender);
-        if (/^f|girl|women/.test(gNorm) || /girls|women|female/.test(norm)) gender = 'Girls';
-        else if (/mixed/.test(norm)) gender = 'Mixed';
+        if (/^f|girl|women/.test(gNorm) || /\bgirls\b|\bwomen\b|\bfemale\b/.test(norm)) gender = 'Girls';
+        else if (/\bmixed\b/.test(norm)) gender = 'Mixed';
 
         const cleanRawGrp = isGenderOnlyText(rawAgeGroup) ? '' : String(rawAgeGroup || '').trim();
         const ageGroup = cleanRawGrp || (() => {
@@ -2439,7 +2457,7 @@
           return 'Open';
         })();
 
-        return { distance, stroke, gender, ageGroup, name: `${distance}m ${stroke}` };
+        return { distance, stroke, gender, ageGroup: canonicalizeGroupLabel(ageGroup) || ageGroup, name: `${distance}m ${stroke}` };
       }
 
       function matchEventForRow(rawEvent, rawGender, rawAge, rawAgeGroup) {
@@ -2479,7 +2497,7 @@
           const evGroupKey = extractGroupKey(ev.ageGroup);
 
           const isRelayEv = /relay/i.test(ev.name || '') || /relay/i.test(ev.stroke || '');
-          const normHasRelay = /relay|4\s*x\s*\d+/i.test(norm);
+          const normHasRelay = /\brelay\b|\b4\s*x\s*\d+/i.test(norm);
           if (isRelayEv !== normHasRelay) return;
 
           let distHit = new RegExp(`\b${evDist}\b`).test(norm);
@@ -2493,8 +2511,8 @@
 
           score += 6; // Distance + Stroke confirmed
 
-          const rowIsFemale = /^f|girl|women/.test(normGender) || /girls|women/.test(norm);
-          const rowIsMale = /^m|boy|men/.test(normGender) || /boys|men/.test(norm);
+          const rowIsFemale = /^f|girl|women/.test(normGender) || /\bgirls\b|\bwomen\b/.test(norm);
+          const rowIsMale = /^m|boy|men/.test(normGender) || /\bboys\b|\bmen\b/.test(norm);
           if (evGender === 'girls' && rowIsFemale) score += 4;
           else if (evGender === 'boys' && rowIsMale) score += 4;
           else if (evGender === 'mixed') score += 2;
@@ -4698,7 +4716,7 @@
         let createdEvents = 0;
 
         // Process rows with explicit range groups (e.g. "16-17", "Group II") FIRST so single-age rows ("16", "17") merge right into them!
-        const hasRangeText = (txt) => /\d{1,2}\s*[-–to]+\s*\d{1,2}|group|grp|under|u\s*-?\s*\d/i.test(String(txt || ''));
+        const hasRangeText = (txt) => /\d{1,2}\s*[-–to]+\s*\d{1,2}|group|grp|under|\bu\s*-?\s*\d/i.test(String(txt || ''));
         const orderedRows = [...mappedPreview].sort((a, b) => {
           const ar = hasRangeText(a.rawAgeGroup) ? 0 : 1;
           const br = hasRangeText(b.rawAgeGroup) ? 0 : 1;
@@ -4739,7 +4757,7 @@
 
           if (!targetEv) {
             const autoGrpFromAge = swimmerAge !== null ? inferSfiGroupFromAge(swimmerAge) : '';
-            const groupLabel = cleanedRaw || autoGrpFromAge || getPreviewRowGroupLabel(r) || 'Open';
+            const groupLabel = canonicalizeGroupLabel(cleanedRaw || autoGrpFromAge || getPreviewRowGroupLabel(r) || 'Open');
             const nextNum = state.events.length ? Math.max(...state.events.map(e => Number(e.num))) + 1 : 1;
             const parsed = parseEventDetails(evText, r.gender, groupLabel);
             targetEv = {
@@ -7319,6 +7337,35 @@ Password: ${u.password}`;
             fixed++;
           }
         });
+        // Also canonicalize duplicate group labels (e.g. "Group I-A (17–18 Yrs)" -> "Group I (A) (17-18 yrs)")
+        // and safely merge any duplicate events that share the same Name + Gender + Canonical Group!
+        const canonicalMap = new Map();
+        const toRemoveIds = new Set();
+        state.events.forEach(ev => {
+          const newLbl = canonicalizeGroupLabel(ev.ageGroup);
+          if (newLbl && newLbl !== ev.ageGroup) {
+            ev.ageGroup = newLbl;
+            fixed++;
+          }
+          const sig = `${String(ev.name || '').trim().toLowerCase()}|${ev.gender}|${String(ev.ageGroup || '').trim().toLowerCase()}`;
+          if (!canonicalMap.has(sig)) {
+            canonicalMap.set(sig, ev);
+          } else {
+            const keeper = canonicalMap.get(sig);
+            // Move all entries from duplicate event into keeper so ZERO swimmers are lost!
+            state.entries.forEach(en => {
+              if (en.eventId === ev.id) {
+                en.eventId = keeper.id;
+                fixed++;
+              }
+            });
+            toRemoveIds.add(ev.id);
+            fixed++;
+          }
+        });
+        if (toRemoveIds.size > 0) {
+          state.events = state.events.filter(ev => !toRemoveIds.has(ev.id));
+        }
         if (fixed > 0) saveState();
       })();
 
