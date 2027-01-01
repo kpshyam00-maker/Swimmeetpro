@@ -758,6 +758,9 @@
             <button id="btn-auto-event-order" type="button" title="Reset to automatic Stroke-first Event-Wise order (50m Free → 100m Free...)" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
               <i data-lucide="list-ordered" class="w-3.5 h-3.5"></i> Auto Order
             </button>
+            <button id="btn-open-order-img" type="button" title="Upload an Order of Events photo/screenshot to auto-reorder your events" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="scan-text" class="w-3.5 h-3.5"></i> Order from Image
+            </button>
             <button id="btn-open-add-event" class="px-3.5 py-2 bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Event
             </button>
@@ -1945,6 +1948,52 @@
           <button type="submit" class="px-4 py-2 bg-ocean-600 hover:bg-ocean-700 text-white font-bold rounded-lg transition">Save Changes</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Order of Events from Image (OCR) Modal -->
+  <div id="modal-order-image" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-5 py-3.5 bg-ocean-900 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-sm font-bold flex items-center gap-2">Auto-Reorder Events from Image (OCR)</h3>
+          <p class="text-[11px] text-sky-200">Upload a clear photo or screenshot of your Order of Events sheet — or paste the list below</p>
+        </div>
+        <button id="btn-close-order-img" type="button" class="text-sky-200 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto text-xs flex-1">
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl cursor-pointer flex items-center gap-1.5 transition">
+            <span>📷 Upload Order Image (JPG / PNG)</span>
+            <input id="input-order-img" type="file" accept="image/*" class="hidden" />
+          </label>
+          <span id="order-img-status" class="text-[11px] font-semibold text-slate-500">Ready — upload an image or paste text lines below.</span>
+        </div>
+
+        <div id="order-img-progress-wrap" class="hidden w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+          <div id="order-img-progress-bar" class="bg-emerald-500 h-2 transition-all duration-200" style="width: 0%;"></div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Extracted / Pasted Order Lines (1 event per line — edit if OCR misreads anything)</label>
+          <textarea id="order-img-text" rows="7" placeholder="Example:&#10;1. 50m Freestyle Boys Group I (A)&#10;2. 50m Freestyle Girls Group I (A)&#10;3. 50m Freestyle Boys Group I (B)&#10;4. 100m Backstroke Boys Group II" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-[11px] outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-order-img-preview" type="button" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-lg transition">
+            Preview Matched Order
+          </button>
+          <span id="order-img-match-badge" class="text-[11px] font-bold text-slate-600"></span>
+        </div>
+
+        <div id="order-img-preview-list" class="hidden border border-slate-200 rounded-xl overflow-hidden max-h-52 overflow-y-auto divide-y divide-slate-100"></div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 shrink-0">
+        <button id="btn-cancel-order-img" type="button" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold rounded-lg transition">Cancel</button>
+        <button id="btn-apply-order-img" type="button" disabled class="px-4 py-2 bg-emerald-600 disabled:bg-slate-300 disabled:text-slate-500 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition">
+          Apply New Event Order
+        </button>
+      </div>
     </div>
   </div>
 
@@ -7648,6 +7697,182 @@ Password: ${u.password}`;
           toast('Events reset to automatic Event-Wise order (50m Free → 100m Free...)!', 'success');
         });
       }
+
+      // ==================== ORDER OF EVENTS FROM IMAGE (OCR) ====================
+      let pendingOrderEventIds = [];
+
+      function loadTesseractIfNeeded() {
+        return new Promise((resolve, reject) => {
+          if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+            resolve(window.Tesseract);
+            return;
+          }
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+          s.onload = () => resolve(window.Tesseract);
+          s.onerror = () => reject(new Error('Could not load OCR engine. Check internet connection.'));
+          document.head.appendChild(s);
+        });
+      }
+
+      function matchSingleLineToEvent(line, usedIds) {
+        const clean = String(line || '').trim();
+        if (!clean || clean.length < 4) return null;
+        const norm = normalizeText(clean);
+        const distMatch = norm.match(/\b(25|50|100|200|400|800|1500)\b/);
+        const rowDist = distMatch ? parseInt(distMatch[1], 10) : null;
+        const rowIsRelay = /\brelay\b|\b4\s*x\s*\d+/i.test(norm);
+        const rowIsFemale = /\bgirls\b|\bwomen\b|\bfemale\b|\bgirl\b/.test(norm);
+        const rowIsMale = /\bboys\b|\bmen\b|\bmale\b|\bboy\b/.test(norm);
+        const rowGk = extractGroupKey(clean);
+
+        let best = null;
+        let bestScore = 0;
+
+        state.events.forEach(ev => {
+          if (usedIds.has(ev.id)) return;
+          const evNorm = normalizeText((ev.name || '') + ' ' + (ev.stroke || ''));
+          const evIsRelay = /\brelay\b|\b4\s*x\s*\d+/i.test(evNorm);
+          if (rowIsRelay !== evIsRelay) return;
+
+          const evStroke = normalizeText(ev.stroke || '');
+          const strokeOk = evStroke && (norm.includes(evStroke) ||
+            (evStroke.includes('freestyle') && /\bfree\b/.test(norm)) ||
+            (evStroke.includes('backstroke') && /\bback\b/.test(norm)) ||
+            (evStroke.includes('breaststroke') && /\bbreast\b/.test(norm)) ||
+            (evStroke.includes('butterfly') && /\bfly\b/.test(norm)) ||
+            (evStroke === 'im' && /\bim\b|medley/.test(norm)));
+          if (!strokeOk) return;
+
+          const evDist = Number(ev.distance) || 0;
+          if (rowDist && evDist && rowDist !== evDist && !rowIsRelay) return;
+
+          let score = 5;
+          if (rowDist && rowDist === evDist) score += 3;
+
+          if (ev.gender === 'Girls' && rowIsFemale) score += 4;
+          else if (ev.gender === 'Boys' && rowIsMale) score += 4;
+          else if ((ev.gender === 'Girls' && rowIsMale) || (ev.gender === 'Boys' && rowIsFemale)) return;
+
+          const evGk = extractGroupKey(ev.ageGroup);
+          if (rowGk && evGk && rowGk === evGk) score += 6;
+          else if (rowGk && evGk && rowGk !== evGk) return;
+
+          if (score > bestScore) {
+            bestScore = score;
+            best = ev;
+          }
+        });
+        return best;
+      }
+
+      function previewOrderFromText() {
+        const rawText = (document.getElementById('order-img-text').value || '');
+        const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(l => l.length >= 4);
+        const listEl = document.getElementById('order-img-preview-list');
+        const badgeEl = document.getElementById('order-img-match-badge');
+        const applyBtn = document.getElementById('btn-apply-order-img');
+
+        const usedIds = new Set();
+        const matched = [];
+        lines.forEach(line => {
+          const ev = matchSingleLineToEvent(line, usedIds);
+          if (ev) {
+            usedIds.add(ev.id);
+            matched.push({ ev, line });
+          }
+        });
+
+        pendingOrderEventIds = matched.map(m => m.ev.id);
+        const remaining = state.events.filter(e => !usedIds.has(e.id));
+
+        if (!matched.length) {
+          listEl.classList.remove('hidden');
+          listEl.innerHTML = '<div class="p-4 text-center text-amber-700 bg-amber-50">No events matched yet. Edit the lines to include Distance, Stroke, Gender (Boys/Girls), and Group (e.g. "50m Freestyle Boys Group I (A)").</div>';
+          badgeEl.textContent = '0 matched';
+          applyBtn.disabled = true;
+          return;
+        }
+
+        badgeEl.textContent = `${matched.length} matched (remaining ${remaining.length} kept at the end)`;
+        listEl.classList.remove('hidden');
+        listEl.innerHTML = matched.map((m, idx) => `
+          <div class="px-3 py-2 flex items-center justify-between gap-2 bg-white">
+            <div>
+              <span class="font-mono font-bold text-emerald-700 mr-1.5">#${idx + 1}</span>
+              <span class="font-bold text-slate-900">${escapeHtml(m.ev.name)}</span>
+              <span class="text-slate-500 ml-1">• ${escapeHtml(m.ev.gender)} • ${escapeHtml(m.ev.ageGroup)}</span>
+            </div>
+            <span class="text-[10px] text-slate-400 truncate max-w-[160px]" title="${escapeHtml(m.line)}">← ${escapeHtml(m.line)}</span>
+          </div>
+        `).join('');
+        applyBtn.disabled = false;
+      }
+
+      const btnOpenOrderImg = document.getElementById('btn-open-order-img');
+      if (btnOpenOrderImg) btnOpenOrderImg.addEventListener('click', () => {
+        document.getElementById('modal-order-image').classList.remove('hidden');
+      });
+      ['btn-close-order-img', 'btn-cancel-order-img'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', () => document.getElementById('modal-order-image').classList.add('hidden'));
+      });
+
+      const inpOrderImg = document.getElementById('input-order-img');
+      if (inpOrderImg) inpOrderImg.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const statusEl = document.getElementById('order-img-status');
+        const pWrap = document.getElementById('order-img-progress-wrap');
+        const pBar = document.getElementById('order-img-progress-bar');
+        statusEl.textContent = 'Loading OCR engine...';
+        pWrap.classList.remove('hidden');
+        pBar.style.width = '10%';
+        try {
+          const Tess = await loadTesseractIfNeeded();
+          statusEl.textContent = 'Reading Order of Events from image...';
+          const result = await Tess.recognize(file, 'eng', {
+            logger: (m) => {
+              if (m && m.status === 'recognizing text' && typeof m.progress === 'number') {
+                const pct = Math.round(m.progress * 100);
+                pBar.style.width = pct + '%';
+                statusEl.textContent = `Reading image text... ${pct}%`;
+              }
+            }
+          });
+          document.getElementById('order-img-text').value = (result && result.data && result.data.text) ? result.data.text.trim() : '';
+          pBar.style.width = '100%';
+          statusEl.textContent = 'Done! Review lines below & click "Preview Matched Order".';
+          previewOrderFromText();
+        } catch (err) {
+          statusEl.textContent = 'OCR failed — check internet or paste the order lines manually.';
+          toast('Could not read image: ' + (err.message || 'error'), 'error');
+        }
+        e.target.value = '';
+      });
+
+      const btnOrderPreview = document.getElementById('btn-order-img-preview');
+      if (btnOrderPreview) btnOrderPreview.addEventListener('click', previewOrderFromText);
+
+      const btnApplyOrderImg = document.getElementById('btn-apply-order-img');
+      if (btnApplyOrderImg) btnApplyOrderImg.addEventListener('click', () => {
+        if (!pendingOrderEventIds.length) return;
+        const idSet = new Set(pendingOrderEventIds);
+        const ordered = [];
+        pendingOrderEventIds.forEach(id => {
+          const ev = state.events.find(e => e.id === id);
+          if (ev) ordered.push(ev);
+        });
+        // Append any unmatched existing events cleanly so zero events/swimmers are lost
+        state.events.forEach(ev => { if (!idSet.has(ev.id)) ordered.push(ev); });
+        ordered.forEach((ev, i) => { ev.num = i + 1; });
+        state.events = ordered;
+        state.meet.manualEventOrder = true;
+        saveState();
+        renderAll();
+        document.getElementById('modal-order-image').classList.add('hidden');
+        toast(`Applied Order of Events from image! (${pendingOrderEventIds.length} events reordered)`, 'success');
+      });
 
       // Initial render gated by auth session + start live cloud sync
       applySessionUI(getCurrentUser());
