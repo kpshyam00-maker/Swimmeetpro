@@ -793,6 +793,7 @@
                 <th class="py-2.5 px-3">Event Name</th>
                 <th class="py-2.5 px-3">Gender</th>
                 <th class="py-2.5 px-3">Age Group</th>
+                <th class="py-2.5 px-3 text-center">Age</th>
                 <th class="py-2.5 px-3 text-center">Entries</th>
                 <th class="py-2.5 px-3 text-center">Heats</th>
                 <th class="py-2.5 px-3 text-right rounded-tr-lg">Actions</th>
@@ -2424,7 +2425,8 @@
         if (/^f|girl|women/.test(gNorm) || /girls|women|female/.test(norm)) gender = 'Girls';
         else if (/mixed/.test(norm)) gender = 'Mixed';
 
-        const ageGroup = String(rawAgeGroup || '').trim() || (() => {
+        const cleanRawGrp = isGenderOnlyText(rawAgeGroup) ? '' : String(rawAgeGroup || '').trim();
+        const ageGroup = cleanRawGrp || (() => {
           const gk = extractGroupKey(sText);
           if (gk.startsWith('group-')) return 'Group ' + gk.replace('group-', '').toUpperCase();
           if (gk.startsWith('u-')) return 'U-' + gk.replace('u-', '');
@@ -2569,7 +2571,7 @@
         }
 
         if (sortedEvents.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-xs">${state.events.length === 0 ? 'No events configured yet. Click "Create SFI Events" or "Add Event" to start.' : 'No events match the selected group/gender filter.'}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400 text-xs">${state.events.length === 0 ? 'No events configured yet. Click "Create SFI Events" or "Add Event" to start.' : 'No events match the selected group/gender filter.'}</td></tr>`;
           return;
         }
 
@@ -2583,7 +2585,17 @@
               <td class="py-2.5 px-3 font-bold text-slate-900">#${ev.num}</td>
               <td class="py-2.5 px-3 font-semibold text-slate-800">${escapeHtml(ev.name)}</td>
               <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${gColor}">${escapeHtml(ev.gender)}</span></td>
-              <td class="py-2.5 px-3 text-slate-600 text-xs">${escapeHtml(ev.ageGroup)}</td>
+              <td class="py-2.5 px-3 text-slate-600 text-xs font-medium">${escapeHtml(ev.ageGroup)}</td>
+              <td class="py-2.5 px-3 text-center text-xs font-mono text-slate-600">${(() => {
+                const ages = state.entries
+                  .filter(e => e.eventId === ev.id)
+                  .map(e => parseInt(e.age, 10))
+                  .filter(a => !isNaN(a) && a > 0 && a < 100);
+                if (!ages.length) return '<span class="text-slate-300">—</span>';
+                const minA = Math.min(...ages);
+                const maxA = Math.max(...ages);
+                return minA === maxA ? `${minA} yrs` : `${minA}–${maxA} yrs`;
+              })()}</td>
               <td class="py-2.5 px-3 text-center font-bold text-slate-900">${cnt}</td>
               <td class="py-2.5 px-3 text-center text-slate-600">${heats}</td>
               <td class="py-2.5 px-3 text-right">
@@ -4068,6 +4080,12 @@
         return (age >= 3 && age <= 99) ? age : null;
       }
 
+      function isGenderOnlyText(val) {
+        const s = String(val || '').trim().toLowerCase();
+        if (!s) return false;
+        return /^(boys?|girls?|mens?|women|woman|male|female|m|f|mixed|b|g)$/.test(s);
+      }
+
       function inferSfiGroupFromAge(ageNum) {
         const a = parseInt(ageNum, 10);
         if (isNaN(a) || a <= 0) return '';
@@ -4117,7 +4135,11 @@
 
             const age = ageNum !== null ? String(ageNum) : ageStr;
 
-            // If Group column is blank, auto-infer SFI group from Age / DOB!
+            // Never allow gender words (e.g. "Boys", "Girls") to be used as Age Group!
+            if (isGenderOnlyText(rawAgeGroup)) {
+              rawAgeGroup = '';
+            }
+            // If Group column is blank (or was gender-only), auto-infer SFI group from Age / DOB!
             if (!rawAgeGroup && ageNum !== null) {
               rawAgeGroup = inferSfiGroupFromAge(ageNum);
             }
@@ -4662,7 +4684,9 @@
           if (!r.name || !evText) return;
 
           const genderLabel = r.gender === 'F' ? 'Girls' : 'Boys';
-          const groupLabel = String(r.rawAgeGroup || '').trim() || getPreviewRowGroupLabel(r) || 'Open';
+          const cleanedDirectGrp = isGenderOnlyText(r.rawAgeGroup) ? '' : String(r.rawAgeGroup || '').trim();
+          const autoGrpFromAge = (r.age && !isNaN(parseInt(r.age, 10))) ? inferSfiGroupFromAge(parseInt(r.age, 10)) : '';
+          const groupLabel = cleanedDirectGrp || autoGrpFromAge || getPreviewRowGroupLabel(r) || 'Open';
           const keyName = evText.toLowerCase();
           const keyGroup = groupLabel.toLowerCase();
 
@@ -7233,6 +7257,28 @@ Password: ${u.password}`;
       if (location.hash === '#display') {
         enterLedDisplayMode();
       }
+
+      // Auto-repair any existing events whose ageGroup accidentally became "Boys"/"Girls"
+      (function repairGenderAgeGroups() {
+        let fixed = 0;
+        state.events.forEach(ev => {
+          if (isGenderOnlyText(ev.ageGroup)) {
+            const ages = state.entries
+              .filter(e => e.eventId === ev.id)
+              .map(e => parseInt(e.age, 10))
+              .filter(a => !isNaN(a) && a > 0 && a < 100);
+            if (ages.length > 0) {
+              const sorted = [...ages].sort((a, b) => a - b);
+              const medAge = sorted[Math.floor(sorted.length / 2)];
+              ev.ageGroup = inferSfiGroupFromAge(medAge) || 'Open';
+            } else {
+              ev.ageGroup = 'Open';
+            }
+            fixed++;
+          }
+        });
+        if (fixed > 0) saveState();
+      })();
 
       // Initial render gated by auth session + start live cloud sync
       applySessionUI(getCurrentUser());
