@@ -2412,7 +2412,64 @@
         return raw.replace(/[–—]/g, '-').replace(/\bYrs\b/g, 'yrs').replace(/\s+/g, ' ').trim();
       }
 
-      function ageFitsEventGroup(ageVal, evAgeGroup) {
+      function getStrokeSortRank(ev) {
+        const s = normalizeText((ev.name || '') + ' ' + (ev.stroke || ''));
+        const isRelay = /\brelay\b|\b4\s*x\s*\d+/i.test(s);
+        if (isRelay) {
+          if (s.includes('medley')) return 60;
+          return 50;
+        }
+        if (s.includes('freestyle')) return 10;
+        if (s.includes('backstroke')) return 20;
+        if (s.includes('breaststroke')) return 30;
+        if (s.includes('butterfly')) return 40;
+        if (/\bim\b/.test(s)) return 45;
+        return 70;
+      }
+
+      function getGroupSortRank(ageGroup) {
+        const k = extractGroupKey(ageGroup);
+        const order = {
+          'group-i-a': 1,
+          'group-i-b': 2,
+          'group-i': 2.5,
+          'group-ii': 3,
+          'group-iii': 4,
+          'group-iv': 5,
+          'group-v': 6,
+          'open': 10
+        };
+        if (order[k] !== undefined) return order[k];
+        // Custom age ranges sorted oldest -> youngest or numeric ascending
+        const rm = String(k || '').match(/^range-(\d+)-(\d+)$/);
+        if (rm) return 20 + (100 - parseInt(rm[2], 10)) * 0.1;
+        return 99;
+      }
+
+      function sortEventsByStrokeRestOrder() {
+        if (!state.events.length) return 0;
+        state.events.sort((a, b) => {
+          const sa = getStrokeSortRank(a);
+          const sb = getStrokeSortRank(b);
+          if (sa !== sb) return sa - sb;
+          const da = Number(a.distance) || 0;
+          const db = Number(b.distance) || 0;
+          if (da !== db) return da - db;
+          const ga = getGroupSortRank(a.ageGroup);
+          const gb = getGroupSortRank(b.ageGroup);
+          if (ga !== gb) return ga - gb;
+          const genRank = (g) => g === 'Boys' ? 1 : (g === 'Girls' ? 2 : 3);
+          const gDiff = genRank(a.gender) - genRank(b.gender);
+          if (gDiff !== 0) return gDiff;
+          return String(a.ageGroup || '').localeCompare(String(b.ageGroup || ''));
+        });
+        state.events.forEach((ev, idx) => {
+          ev.num = idx + 1;
+        });
+        return state.events.length;
+      }
+
+            function ageFitsEventGroup(ageVal, evAgeGroup) {
         const age = parseInt(ageVal, 10);
         if (Number.isNaN(age)) return false;
         const g = String(evAgeGroup || '').trim();
@@ -4420,6 +4477,9 @@
       }
 
       function renderAll() {
+        if (typeof sortEventsByStrokeRestOrder === 'function') {
+          sortEventsByStrokeRestOrder();
+        }
         updateHeaderAndPrintMeta();
         renderKPIs();
         populateFilterDropdowns();
@@ -4609,6 +4669,7 @@
           }
         });
 
+        sortEventsByStrokeRestOrder();
         saveState();
         renderAll();
         closeModal('modal-sfi');
@@ -4690,13 +4751,52 @@
           toast('Upload an Excel file first.', 'warning');
           return;
         }
+        // Re-run smart preview mapping and also fallback-match by normalized distance + stroke + gender + canonical group / age
         recomputeImportPreview();
+        let extraMatched = 0;
+        mappedPreview.forEach(row => {
+          if (row.matchedEventId) return;
+          const m = matchEventForRow(row.rawEvent, row.gender, row.age !== '' ? String(row.age) : '', row.rawAgeGroup);
+          if (m) {
+            row.matchedEventId = m.id;
+            extraMatched++;
+            return;
+          }
+          // Relaxed fallback: match by Distance + Stroke + Gender + Canonical Group Key
+          const normEv = normalizeText(row.rawEvent);
+          const dMatch = normEv.match(/\b(25|50|100|200|400|800|1500)\b/);
+          const rowDist = dMatch ? parseInt(dMatch[1], 10) : null;
+          const rowGenLabel = row.gender === 'F' ? 'Girls' : 'Boys';
+          const rowGk = extractGroupKey(row.rawAgeGroup) || extractGroupKey(row.rawEvent);
+          const cand = state.events.find(ev => {
+            if (ev.gender !== rowGenLabel) return false;
+            if (rowDist && Number(ev.distance) !== rowDist) return false;
+            const evNorm = normalizeText(ev.name + ' ' + ev.stroke);
+            const evStroke = normalizeText(ev.stroke);
+            if (evStroke && !normEv.includes(evStroke)) return false;
+            if (/\brelay\b/.test(evNorm) !== /\brelay\b/.test(normEv)) return false;
+            const evGk = extractGroupKey(ev.ageGroup);
+            if (rowGk && evGk && rowGk === evGk) return true;
+            if (row.age !== '' && ageFitsEventGroup(row.age, ev.ageGroup)) return true;
+            return false;
+          });
+          if (cand) {
+            row.matchedEventId = cand.id;
+            extraMatched++;
+          }
+        });
+        if (typeof renderImportPreviewTable === 'function') renderImportPreviewTable();
         const mCnt = mappedPreview.filter(x => x.matchedEventId).length;
+        const uCnt = mappedPreview.length - mCnt;
+        const mBadge = document.getElementById('import-matched-badge');
+        const uBadge = document.getElementById('import-unmatched-badge');
+        if (mBadge) mBadge.textContent = `${mCnt} Matched`;
+        if (uBadge) uBadge.textContent = `${uCnt} Unmatched`;
         const total = mappedPreview.length;
         if (mCnt === total && total > 0) {
           toast(`All ${total} rows auto-matched to their exact events!`, 'success');
         } else {
-          toast(`Auto-matched ${mCnt} of ${total} rows (${total - mCnt} unmatched).`, mCnt > 0 ? 'success' : 'warning');
+          toast(`Auto-matched ${mCnt} of ${total} rows (${uCnt} unmatched).`, mCnt > 0 ? 'success' : 'warning');
         }
       });
 
@@ -7365,6 +7465,9 @@ Password: ${u.password}`;
         });
         if (toRemoveIds.size > 0) {
           state.events = state.events.filter(ev => !toRemoveIds.has(ev.id));
+        }
+        if (typeof sortEventsByStrokeRestOrder === 'function') {
+          sortEventsByStrokeRestOrder();
         }
         if (fixed > 0) saveState();
       })();
