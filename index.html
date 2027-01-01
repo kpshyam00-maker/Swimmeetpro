@@ -347,9 +347,9 @@
       0% { transform: translateX(-130%) skewX(-20deg); }
       55%, 100% { transform: translateX(230%) skewX(-20deg); }
     }
-    .podium-anim-1 { animation: podiumRise 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.38s both; }
-    .podium-anim-2 { animation: podiumRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both; }
-    .podium-anim-3 { animation: podiumRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.58s both; }
+    .podium-anim-2 { animation: podiumRise 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.45s both; }
+    .podium-anim-3 { animation: podiumRise 1.6s cubic-bezier(0.16, 1, 0.3, 1) 1.55s both; }
+    .podium-anim-1 { animation: podiumRise 2.0s cubic-bezier(0.16, 1, 0.3, 1) 2.75s both; }
     .crown-float { animation: crownFloat 3s ease-in-out infinite; }
     .led-spotlight {
       position: absolute;
@@ -428,7 +428,9 @@
 
   <!-- ==================== EXTENDED LED DISPLAY / PODIUM (#display) ==================== -->
   <div id="led-display-view" class="hidden fixed inset-0 z-[100] bg-gradient-to-b from-[#041427] via-[#07264a] to-[#030d1a] text-white flex flex-col overflow-hidden">
-    <div class="led-spotlight"></div>
+    <img id="led-custom-bg-img" src="" alt="" class="hidden absolute inset-0 w-full h-full object-cover z-0 pointer-events-none" />
+    <div id="led-custom-bg-dim" class="hidden absolute inset-0 bg-[#041427] z-[1] pointer-events-none" style="opacity:0.55;"></div>
+    <div class="led-spotlight z-[2]"></div>
     <div class="led-beam-l"></div>
     <div class="led-beam-r"></div>
     <div id="led-confetti-layer" class="absolute inset-0 pointer-events-none overflow-hidden z-[5]"></div>
@@ -1463,7 +1465,29 @@
         </div>
       </div>
 
-      <!-- Filter & Search -->
+      <!-- Podium Background Image & Competition Header Settings -->
+      <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <label class="px-3.5 py-2 bg-ocean-700 hover:bg-ocean-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer transition">
+            <i data-lucide="image" class="w-4 h-4"></i> Upload Podium Background Image
+            <input id="input-led-bg" type="file" accept="image/*" class="hidden" />
+          </label>
+          <button id="btn-led-bg-remove" type="button" class="hidden px-3 py-2 bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold rounded-xl transition">
+            Remove Background
+          </button>
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+            Dark Dim:
+            <input id="led-bg-dim-slider" type="range" min="0" max="85" step="5" value="55" class="w-20 accent-amber-600" />
+            <span id="led-bg-dim-val" class="font-mono text-[11px] font-bold w-8">55%</span>
+          </label>
+        </div>
+        <div class="flex items-center gap-2 flex-1 min-w-[220px] max-w-md">
+          <label for="led-comp-title-override" class="text-[11px] font-bold text-slate-600 whitespace-nowrap">Title:</label>
+          <input id="led-comp-title-override" type="text" placeholder="Uses Meet Name automatically" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+      </div>
+
+            <!-- Filter & Search -->
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center gap-3">
         <div class="flex-1 min-w-[200px]">
           <input id="ledtab-search" type="text" placeholder="Search event number, stroke, or swimmer..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-amber-500" />
@@ -6505,6 +6529,65 @@ Password: ${u.password}`;
 
       // ==================== EXTENDED LED DISPLAY & PODIUM ENGINE ====================
       const LED_STATE_KEY = 'swimmeet_pro_led_display_v1';
+      const LED_BG_KEY = 'swimmeet_pro_led_bg_v1';
+
+      function loadLedBgCfg() {
+        try {
+          const raw = localStorage.getItem(LED_BG_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return { bgDataUrl: '', dim: 55, titleOverride: '' };
+      }
+
+      function saveLedBgCfg(cfg) {
+        try { localStorage.setItem(LED_BG_KEY, JSON.stringify(cfg)); } catch (e) {
+          toast('Background image too large to save locally. Try a smaller JPG/PNG.', 'warning');
+        }
+        if (ledBroadcast) {
+          try { ledBroadcast.postMessage({ type: 'LED_BG', payload: cfg }); } catch (e) {}
+        }
+        applyLedBgToScreen(cfg);
+        if (supaClient) {
+          const c = loadCloudCfg();
+          supaClient.from('meet_sync').upsert({
+            id: c.roomId + '__led_bg',
+            meet_data: cfg,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'id' }).then(() => {}).catch(() => {});
+        }
+      }
+
+      function applyLedBgToScreen(cfg) {
+        const bgCfg = cfg || loadLedBgCfg();
+        const imgEl = document.getElementById('led-custom-bg-img');
+        const dimEl = document.getElementById('led-custom-bg-dim');
+        const rmBtn = document.getElementById('btn-led-bg-remove');
+        const slider = document.getElementById('led-bg-dim-slider');
+        const dimVal = document.getElementById('led-bg-dim-val');
+        const titleInp = document.getElementById('led-comp-title-override');
+
+        if (imgEl) {
+          if (bgCfg.bgDataUrl) {
+            imgEl.src = bgCfg.bgDataUrl;
+            imgEl.classList.remove('hidden');
+          } else {
+            imgEl.src = '';
+            imgEl.classList.add('hidden');
+          }
+        }
+        if (dimEl) {
+          if (bgCfg.bgDataUrl) {
+            dimEl.classList.remove('hidden');
+            dimEl.style.opacity = String((Number(bgCfg.dim ?? 55)) / 100);
+          } else {
+            dimEl.classList.add('hidden');
+          }
+        }
+        if (rmBtn) rmBtn.classList.toggle('hidden', !bgCfg.bgDataUrl);
+        if (slider) slider.value = Number(bgCfg.dim ?? 55);
+        if (dimVal) dimVal.textContent = Number(bgCfg.dim ?? 55) + '%';
+        if (titleInp && document.activeElement !== titleInp) titleInp.value = bgCfg.titleOverride || '';
+      }
       let ledPopupRef = null;
       let ledBroadcast = null;
       try {
@@ -6513,6 +6596,10 @@ Password: ${u.password}`;
           ledBroadcast.onmessage = (e) => {
             if (e && e.data && e.data.type === 'LED_STATE') {
               applyLedDisplayState(e.data.payload);
+            } else if (e && e.data && e.data.type === 'LED_BG') {
+              try { localStorage.setItem(LED_BG_KEY, JSON.stringify(e.data.payload)); } catch (err) {}
+              applyLedBgToScreen(e.data.payload);
+              if (location.hash === '#display') renderLedDisplayScreen(loadLedState());
             }
           };
         }
@@ -6718,10 +6805,16 @@ Password: ${u.password}`;
             </div>`;
           };
 
+          const bgCfgNow = loadLedBgCfg();
+          applyLedBgToScreen(bgCfgNow);
+          const compTitle = (bgCfgNow.titleOverride || ev.meetName || (state.meet && state.meet.name) || 'SwimMeet Pro Championship').trim();
+          const compHost = (state.meet && state.meet.host) ? state.meet.host : '';
           content.innerHTML = `
             <div class="w-full max-w-6xl mx-auto flex flex-col h-full justify-between items-center">
-              <!-- Broadcast Event Header -->
-              <div class="text-center mt-1 mb-4">
+              <!-- Broadcast Competition & Event Header -->
+              <div class="text-center mt-0.5 mb-3">
+                ${compHost ? `<div class="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.28em] text-amber-300/95 drop-shadow mb-1">${escapeHtml(compHost)}</div>` : ''}
+                <div class="text-lg sm:text-2xl lg:text-3xl font-black uppercase tracking-wider text-white drop-shadow-[0_3px_12px_rgba(0,0,0,0.85)] mb-2.5">${escapeHtml(compTitle)}</div>
                 <div class="inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-white/10 border border-amber-300/45 backdrop-blur-md text-amber-200 text-xs sm:text-sm font-extrabold uppercase tracking-[0.25em] shadow-lg">
                   <span>Event ${ev.num}</span>
                   <span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
@@ -6743,6 +6836,7 @@ Password: ${u.password}`;
               </div>
             </div>`;
         } else {
+          applyLedBgToScreen(loadLedBgCfg());
           if (confLayer) confLayer.innerHTML = '';
           if (topBadge) topBadge.textContent = 'SwimMeet Pro • SST Standby';
           content.innerHTML = `
@@ -6821,10 +6915,29 @@ Password: ${u.password}`;
       });
 
       window.addEventListener('storage', (e) => {
-        if (e.key === LED_STATE_KEY && e.newValue) {
+        if (e.key === LED_BG_KEY && e.newValue) {
+          try { applyLedBgToScreen(JSON.parse(e.newValue)); if (location.hash === '#display') renderLedDisplayScreen(loadLedState()); } catch (err) {}
+        } else if (e.key === LED_STATE_KEY && e.newValue) {
           try { applyLedDisplayState(JSON.parse(e.newValue)); } catch (err) {}
         }
       });
+
+      async function pullLedBgFromCloud() {
+        const cfg = loadCloudCfg();
+        if (!supaClient) return;
+        try {
+          const { data, error } = await supaClient
+            .from('meet_sync')
+            .select('meet_data')
+            .eq('id', cfg.roomId + '__led_bg')
+            .maybeSingle();
+          if (!error && data && data.meet_data) {
+            try { localStorage.setItem(LED_BG_KEY, JSON.stringify(data.meet_data)); } catch (e) {}
+            applyLedBgToScreen(data.meet_data);
+            if (location.hash === '#display') renderLedDisplayScreen(loadLedState());
+          }
+        } catch (err) {}
+      }
 
       async function pullLedStateFromCloud() {
         const cfg = loadCloudCfg();
@@ -6917,6 +7030,58 @@ Password: ${u.password}`;
         }).join('');
       }
 
+      // Wire Podium Background Image, Dim Slider & Competition Title
+      applyLedBgToScreen(loadLedBgCfg());
+      const inpLedBg = document.getElementById('input-led-bg');
+      if (inpLedBg) inpLedBg.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1600;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const cv = document.createElement('canvas');
+            cv.width = w; cv.height = h;
+            cv.getContext('2d').drawImage(img, 0, 0, w, h);
+            const cfg = loadLedBgCfg();
+            cfg.bgDataUrl = cv.toDataURL('image/jpeg', 0.85);
+            saveLedBgCfg(cfg);
+            toast('Podium background image updated!', 'success');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+      const btnLedBgRm = document.getElementById('btn-led-bg-remove');
+      if (btnLedBgRm) btnLedBgRm.addEventListener('click', () => {
+        const cfg = loadLedBgCfg();
+        cfg.bgDataUrl = '';
+        saveLedBgCfg(cfg);
+        toast('Podium background removed.', 'info');
+      });
+      const ledDimSlider = document.getElementById('led-bg-dim-slider');
+      if (ledDimSlider) ledDimSlider.addEventListener('input', () => {
+        const cfg = loadLedBgCfg();
+        cfg.dim = parseInt(ledDimSlider.value, 10) || 0;
+        const dv = document.getElementById('led-bg-dim-val');
+        if (dv) dv.textContent = cfg.dim + '%';
+        saveLedBgCfg(cfg);
+      });
+      const ledTitleInp = document.getElementById('led-comp-title-override');
+      if (ledTitleInp) ledTitleInp.addEventListener('input', () => {
+        const cfg = loadLedBgCfg();
+        cfg.titleOverride = ledTitleInp.value;
+        saveLedBgCfg(cfg);
+      });
+
       const btnLtOpen = document.getElementById('btn-ledtab-open');
       if (btnLtOpen) btnLtOpen.addEventListener('click', openLedDisplayWindow);
       const btnLtRet = document.getElementById('btn-ledtab-return');
@@ -6941,7 +7106,7 @@ Password: ${u.password}`;
 
       // Initial render gated by auth session + start live cloud sync
       applySessionUI(getCurrentUser());
-      initSupabaseCloud().then(() => { pullLoginLogsFromCloud(); pullLedStateFromCloud(); });
+      initSupabaseCloud().then(() => { pullLoginLogsFromCloud(); pullLedStateFromCloud(); pullLedBgFromCloud(); });
     })();
   </script>
 </body>
