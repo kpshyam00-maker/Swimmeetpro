@@ -685,6 +685,12 @@
             <span id="cloud-pill-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
             <span id="cloud-pill-text" class="hidden sm:inline">Connecting...</span>
           </button>
+          <button type="button" id="btn-undo-action" disabled title="Undo Last Change (Ctrl+Z)" class="px-2.5 py-1.5 rounded-lg bg-ocean-800/60 text-sky-300/60 border border-ocean-700/60 text-xs font-bold flex items-center gap-1 transition disabled:opacity-45 disabled:cursor-not-allowed">
+            <i data-lucide="undo-2" class="w-3.5 h-3.5"></i> <span id="undo-btn-label" class="hidden sm:inline">Undo</span>
+          </button>
+          <button type="button" id="btn-redo-action" disabled title="Redo Change (Ctrl+Y)" class="px-2 py-1.5 rounded-lg bg-ocean-800/60 text-sky-300/60 border border-ocean-700/60 text-xs font-bold flex items-center transition disabled:opacity-45 disabled:cursor-not-allowed">
+            <i data-lucide="redo-2" class="w-3.5 h-3.5"></i>
+          </button>
           <button type="button" data-theme-toggle title="Toggle Light / Dark Mode (Night Pool Theme)" class="theme-toggle-btn px-2.5 py-1.5 rounded-lg bg-ocean-800/80 hover:bg-ocean-700 text-sky-100 border border-ocean-700 text-xs font-bold flex items-center gap-1 transition">
             <span class="theme-toggle-icon">🌙</span>
           </button>
@@ -2530,6 +2536,9 @@
       }
 
       function saveState() {
+        if (typeof window.__recordUndoBeforeSave === 'function') {
+          window.__recordUndoBeforeSave();
+        }
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) { /* ignore storage errors */ }
@@ -9192,6 +9201,145 @@ Password: ${u.password}`;
         renderLiveTicker();
         toast('Live Ticker cleared from #live.', 'info');
       });
+
+
+      // ==================== UNDO / SAFETY HISTORY (20 STEPS) ====================
+      const MAX_UNDO_STEPS = 20;
+      const undoStack = [];
+      const redoStack = [];
+
+      function snapshotStateCompact() {
+        try {
+          const clone = {
+            meet: { ...(state.meet || {}) },
+            events: state.events || [],
+            entries: state.entries || [],
+            heatOverrides: state.heatOverrides || {},
+            mergedHeats: state.mergedHeats || []
+          };
+          // Keep large logo data URLs out of undo snapshots so memory stays tiny & fast
+          delete clone.meet.logo;
+          delete clone.meet.sponsorLogo;
+          return JSON.stringify(clone);
+        } catch (_) {
+          return '';
+        }
+      }
+
+      let lastCommittedSnap = snapshotStateCompact();
+
+      function updateUndoButtonsUI() {
+        const uBtn = document.getElementById('btn-undo-action');
+        const rBtn = document.getElementById('btn-redo-action');
+        const uLbl = document.getElementById('undo-btn-label');
+        if (uBtn) {
+          uBtn.disabled = undoStack.length === 0;
+          uBtn.className = undoStack.length > 0
+            ? 'px-2.5 py-1.5 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 text-amber-100 border border-amber-400/50 text-xs font-bold flex items-center gap-1 transition'
+            : 'px-2.5 py-1.5 rounded-lg bg-ocean-800/60 text-sky-300/60 border border-ocean-700/60 text-xs font-bold flex items-center gap-1 transition disabled:opacity-45 disabled:cursor-not-allowed';
+          uBtn.title = undoStack.length > 0 ? `Undo Last Change (${undoStack.length} step${undoStack.length === 1 ? '' : 's'} available • Ctrl+Z)` : 'Nothing to undo yet';
+        }
+        if (uLbl) uLbl.textContent = undoStack.length > 0 ? `Undo (${undoStack.length})` : 'Undo';
+        if (rBtn) {
+          rBtn.disabled = redoStack.length === 0;
+          rBtn.className = redoStack.length > 0
+            ? 'px-2 py-1.5 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 text-sky-100 border border-sky-400/50 text-xs font-bold flex items-center transition'
+            : 'px-2 py-1.5 rounded-lg bg-ocean-800/60 text-sky-300/60 border border-ocean-700/60 text-xs font-bold flex items-center transition disabled:opacity-45 disabled:cursor-not-allowed';
+        }
+      }
+
+      window.__recordUndoBeforeSave = function () {
+        if (window.__skipUndoCapture) return;
+        const curr = snapshotStateCompact();
+        if (!curr) return;
+        if (window.__isApplyingCloudState) {
+          lastCommittedSnap = curr;
+          return;
+        }
+        if (lastCommittedSnap && curr !== lastCommittedSnap) {
+          undoStack.push({ snap: lastCommittedSnap, ts: new Date().toLocaleTimeString() });
+          if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+          redoStack.length = 0;
+          lastCommittedSnap = curr;
+          updateUndoButtonsUI();
+        }
+      };
+
+      function applyCompactSnapshot(snapStr) {
+        const parsed = JSON.parse(snapStr);
+        const keepLogo = (state.meet && state.meet.logo) || '';
+        const keepSponsor = (state.meet && state.meet.sponsorLogo) || '';
+        state.meet = { ...(parsed.meet || {}) };
+        if (keepLogo) state.meet.logo = keepLogo;
+        if (keepSponsor) state.meet.sponsorLogo = keepSponsor;
+        state.events = Array.isArray(parsed.events) ? parsed.events : [];
+        state.entries = Array.isArray(parsed.entries) ? parsed.entries : [];
+        state.heatOverrides = parsed.heatOverrides || {};
+        state.mergedHeats = Array.isArray(parsed.mergedHeats) ? parsed.mergedHeats : [];
+        lastCommittedSnap = snapStr;
+        window.__skipUndoCapture = true;
+        try {
+          saveState();
+        } finally {
+          window.__skipUndoCapture = false;
+        }
+        renderAll();
+        updateUndoButtonsUI();
+      }
+
+      function performUndo() {
+        if (!undoStack.length) {
+          toast('Nothing to undo yet.', 'info');
+          return;
+        }
+        const curr = snapshotStateCompact();
+        if (curr) redoStack.push({ snap: curr, ts: new Date().toLocaleTimeString() });
+        const prev = undoStack.pop();
+        try {
+          applyCompactSnapshot(prev.snap);
+          toast(`Undid last change! (Reverted to ${prev.ts} • ${undoStack.length} left)`, 'success');
+        } catch (err) {
+          toast('Could not undo change.', 'error');
+        }
+      }
+
+      function performRedo() {
+        if (!redoStack.length) return;
+        const curr = snapshotStateCompact();
+        if (curr) undoStack.push({ snap: curr, ts: new Date().toLocaleTimeString() });
+        const nxt = redoStack.pop();
+        try {
+          applyCompactSnapshot(nxt.snap);
+          toast('Redid change!', 'info');
+        } catch (err) {
+          toast('Could not redo change.', 'error');
+        }
+      }
+
+      const btnUndoEl = document.getElementById('btn-undo-action');
+      if (btnUndoEl) btnUndoEl.addEventListener('click', performUndo);
+      const btnRedoEl = document.getElementById('btn-redo-action');
+      if (btnRedoEl) btnRedoEl.addEventListener('click', performRedo);
+
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+        const mod = e.ctrlKey || e.metaKey;
+        if (!mod) return;
+        if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
+          if (undoStack.length) {
+            e.preventDefault();
+            performUndo();
+          }
+        } else if (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) {
+          if (redoStack.length) {
+            e.preventDefault();
+            performRedo();
+          }
+        }
+      });
+
+      updateUndoButtonsUI();
 
       // Initial render gated by auth session + start live cloud sync
       applySessionUI(getCurrentUser());
