@@ -8123,13 +8123,79 @@ Password: ${u.password}`;
         return { distance: dist, stroke, name: `${dist}m ${stroke}` };
       }
 
+      function extractAllGroupLabels(text) {
+        const raw = String(text || '');
+        const foundKeys = new Set();
+        const out = [];
+        const addKey = (k, fallbackLbl) => {
+          if (!k || foundKeys.has(k)) return;
+          foundKeys.add(k);
+          out.push(canonicalizeGroupLabel(fallbackLbl || k));
+        };
+
+        // Match Group I(A) / I-A / 1A / 1-A / I A
+        if (/\b(?:group|grp|g)?\s*[-.]?\s*(?:i|1)\s*[-.(]?\s*a\s*[)]?(?=\s|$|[,;|\/])/i.test(raw)) {
+          addKey('group-i-a', 'Group I (A) (17-18 yrs)');
+        }
+        // Match Group I(B) / I-B / 1B / 1-B / I B
+        if (/\b(?:group|grp|g)?\s*[-.]?\s*(?:i|1)\s*[-.(]?\s*b\s*[)]?(?=\s|$|[,;|\/])/i.test(raw)) {
+          addKey('group-i-b', 'Group I (B) (15-16 yrs)');
+        }
+        // Match Group II / 2
+        if (/\b(?:group|grp|g)\s*[-.]?\s*(?:ii|2)\b/i.test(raw)) {
+          addKey('group-ii', 'Group II (13-14 yrs)');
+        }
+        // Match Group III / 3
+        if (/\b(?:group|grp|g)\s*[-.]?\s*(?:iii|3)\b/i.test(raw)) {
+          addKey('group-iii', 'Group III (11-12 yrs)');
+        }
+        // Match Group IV / 4
+        if (/\b(?:group|grp|g)\s*[-.]?\s*(?:iv|4)\b/i.test(raw)) {
+          addKey('group-iv', 'Group IV (9-10 yrs)');
+        }
+        // Match Group V / 5
+        if (/\b(?:group|grp|g)\s*[-.]?\s*(?:v|5)\b/i.test(raw)) {
+          addKey('group-v', 'Group V (8 & Under)');
+        }
+        // Match Senior / Open
+        if (/\b(?:senior|open|sr)\b/i.test(raw)) {
+          addKey('open', 'Senior / Open');
+        }
+        // Match explicit custom numeric age ranges like 16-17, 14–15, 10-12 (if no named SFI group matched it)
+        const rRe = /\b(\d{1,2})\s*[-–to]+\s*(\d{1,2})\b/gi;
+        let rm;
+        while ((rm = rRe.exec(raw)) !== null) {
+          const lo = parseInt(rm[1], 10);
+          const hi = parseInt(rm[2], 10);
+          // Skip SFI age ranges that already correspond to a matched named group
+          if ((lo === 17 && hi === 18 && foundKeys.has('group-i-a')) ||
+              (lo === 15 && hi === 16 && foundKeys.has('group-i-b')) ||
+              (lo === 13 && hi === 14 && foundKeys.has('group-ii')) ||
+              (lo === 11 && hi === 12 && foundKeys.has('group-iii')) ||
+              (lo === 9 && hi === 10 && foundKeys.has('group-iv')) ||
+              (lo >= 19 && foundKeys.has('open'))) {
+            continue;
+          }
+          addKey(`range-${lo}-${hi}`, `${lo}-${hi} yrs`);
+        }
+        // Match U-14, Under 12, etc.
+        const uRe = /\b(?:u|under)\s*[-.]?\s*(\d{1,2})\b/gi;
+        let um;
+        while ((um = uRe.exec(raw)) !== null) {
+          addKey(`u-${um[1]}`, `U-${um[1]}`);
+        }
+        return out;
+      }
+
       function parseBulkEventsText() {
         const rawText = document.getElementById('bulk-ev-text').value || '';
         const defGrpRaw = (document.getElementById('bulk-ev-default-group').value || '').trim();
         const defGen = document.getElementById('bulk-ev-default-gender').value || 'both';
         const skipDups = document.getElementById('bulk-ev-skip-dups').checked;
 
-        let activeGrp = defGrpRaw ? canonicalizeGroupLabel(defGrpRaw) : 'Senior / Open';
+        let activeGroups = defGrpRaw ? extractAllGroupLabels(defGrpRaw) : [];
+        if (!activeGroups.length && defGrpRaw) activeGroups = [canonicalizeGroupLabel(defGrpRaw)];
+        if (!activeGroups.length) activeGroups = ['Senior / Open'];
         let activeGen = defGen;
 
         const existingSigs = new Set(
@@ -8143,16 +8209,16 @@ Password: ${u.password}`;
           if (!line || line.length < 3) return;
 
           const detected = detectStrokeAndName(line);
-          const lineGk = extractGroupKey(line);
+          const lineGroups = extractAllGroupLabels(line);
           const hasFemale = /\b(girls?|women|female|ladies)\b/i.test(line);
           const hasMale = /\b(boys?|men|male)\b/i.test(line);
           const hasMixed = /\bmixed\b/i.test(line);
           const hasBoth = /\bboth\b/i.test(line);
 
-          // If line has NO stroke/distance, treat it as a Group/Gender section heading!
+          // If line has NO stroke/distance, treat it as a Group/Gender section heading (supports 1 OR MULTIPLE groups!)
           if (!detected) {
-            if (lineGk) {
-              activeGrp = canonicalizeGroupLabel(line) || activeGrp;
+            if (lineGroups.length > 0) {
+              activeGroups = lineGroups;
             }
             if (hasBoth || (hasFemale && hasMale)) activeGen = 'both';
             else if (hasFemale) activeGen = 'Girls';
@@ -8161,7 +8227,9 @@ Password: ${u.password}`;
             return;
           }
 
-          const lineGrp = lineGk ? canonicalizeGroupLabel(line) : activeGrp;
+          // Use ALL groups found on this event line (e.g. "50m Free - Group I(A), Group I(B), Group II" -> 3 SEPARATE events!)
+          const groupsForLine = lineGroups.length > 0 ? lineGroups : activeGroups;
+
           let genders = [];
           if (hasBoth || (hasFemale && hasMale)) genders = ['Boys', 'Girls'];
           else if (hasFemale) genders = ['Girls'];
@@ -8170,18 +8238,20 @@ Password: ${u.password}`;
           else if (activeGen === 'both') genders = ['Boys', 'Girls'];
           else genders = [activeGen];
 
-          genders.forEach(gender => {
-            const sig = `${detected.name.toLowerCase()}|${gender}|${lineGrp.toLowerCase()}`;
-            const isDup = existingSigs.has(sig) || seenInBatch.has(sig);
-            seenInBatch.add(sig);
-            results.push({
-              name: detected.name,
-              distance: detected.distance,
-              stroke: detected.stroke,
-              gender,
-              ageGroup: lineGrp,
-              isDup,
-              willAdd: !(skipDups && isDup)
+          groupsForLine.forEach(lineGrp => {
+            genders.forEach(gender => {
+              const sig = `${detected.name.toLowerCase()}|${gender}|${lineGrp.toLowerCase()}`;
+              const isDup = existingSigs.has(sig) || seenInBatch.has(sig);
+              seenInBatch.add(sig);
+              results.push({
+                name: detected.name,
+                distance: detected.distance,
+                stroke: detected.stroke,
+                gender,
+                ageGroup: lineGrp,
+                isDup,
+                willAdd: !(skipDups && isDup)
+              });
             });
           });
         });
@@ -8209,7 +8279,7 @@ Password: ${u.password}`;
             <td class="px-2.5 py-1.5 font-mono text-slate-500">${idx + 1}</td>
             <td class="px-2.5 py-1.5 font-bold text-slate-900">${escapeHtml(r.name)}</td>
             <td class="px-2.5 py-1.5">${escapeHtml(r.gender)}</td>
-            <td class="px-2.5 py-1.5 text-slate-700">${escapeHtml(r.ageGroup)}</td>
+            <td class="px-2.5 py-1.5 font-medium text-ocean-800">${escapeHtml(r.ageGroup)}</td>
             <td class="px-2.5 py-1.5 text-center">
               ${r.isDup
                 ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Duplicate</span>'
