@@ -4040,7 +4040,30 @@
           ranked.forEach(r => {
             if (typeFilter === 'winners' && (r.rank === null || r.rank > 3)) return;
             if (typeFilter === 'all-timed' && r.rank === null) return;
-            items.push({ ev, r });
+            // Relay 4-Certificate Auto-Generator: split winning/entered relay club into 4 individual swimmer certificates!
+            let legs = (Array.isArray(r.relaySwimmers) && r.relaySwimmers.length) ? r.relaySwimmers.filter(Boolean) : [];
+            if (!legs.length && isRelayEventObj(ev)) {
+              const brMatch = String(r.name || '').match(/\[([^\]]+)\]/);
+              if (brMatch) {
+                legs = brMatch[1].split(',').map(s => s.trim()).filter(Boolean);
+              }
+            }
+            if (isRelayEventObj(ev) && legs.length > 0) {
+              legs.forEach((swName, legIdx) => {
+                items.push({
+                  ev,
+                  r: {
+                    ...r,
+                    name: swName,
+                    team: r.team || 'Unattached',
+                    relayLegNum: legIdx + 1,
+                    isRelayCert: true
+                  }
+                });
+              });
+            } else {
+              items.push({ ev, r });
+            }
           });
         });
 
@@ -4106,7 +4129,7 @@
               <div class="my-6 space-y-2.5">
                 <p class="text-sm text-slate-600 italic">This is to certify that</p>
                 <div class="text-2xl sm:text-4xl font-extrabold text-ocean-900 border-b-2 border-amber-500 inline-block px-8 pb-1 uppercase">${escapeHtml(r.name)}</div>
-                <p class="text-sm font-semibold text-slate-700">representing <strong>${escapeHtml(r.team || 'Unattached')}</strong></p>
+                <p class="text-sm font-semibold text-slate-700">representing <strong>${escapeHtml(r.team || 'Unattached')}</strong>${r.isRelayCert && r.relayLegNum ? ` <span class="text-xs font-bold text-indigo-700">(Relay Leg ${r.relayLegNum})</span>` : ''}</p>
                 <p class="text-sm text-slate-700 leading-relaxed max-w-xl mx-auto">
                   participated in <strong>Event ${ev.num} — ${escapeHtml(ev.gender)} ${escapeHtml(ev.name)}</strong>
                   (${escapeHtml(ev.ageGroup)}) ${timeText}${r.rank !== null ? ` and secured <strong>Place ${r.rank}</strong>` : ''}.
@@ -9156,11 +9179,11 @@ Password: ${u.password}`;
         if (rmSp) rmSp.classList.toggle('hidden', !sponsor);
 
         // Also stamp subtle logo into built-in certificate preview cards when not using custom physical upload
-        const certWrap = document.getElementById('cert-preview-area');
+        const certWrap = document.getElementById('certs-preview-container') || document.getElementById('cert-preview-area');
         if (certWrap) {
           certWrap.querySelectorAll('.cert-brand-stamp').forEach(el => el.remove());
           if (logo || sponsor) {
-            certWrap.querySelectorAll('.cert-card-sheet, [data-cert-card]').forEach(card => {
+            certWrap.querySelectorAll('.cert-sheet, .cert-card-sheet, [data-cert-card]').forEach(card => {
               const bar = document.createElement('div');
               bar.className = 'cert-brand-stamp flex items-center justify-between px-6 pt-3 pb-1';
               bar.innerHTML =
