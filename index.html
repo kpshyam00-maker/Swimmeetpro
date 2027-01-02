@@ -1100,6 +1100,9 @@
             <button id="btn-export-heatlist-csv" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
               <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV
             </button>
+            <button id="btn-open-merge-heats" class="px-3 py-2 bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="layers" class="w-3.5 h-3.5"></i> Merge Heats
+            </button>
             <button id="btn-toggle-2col-view" class="px-3 py-2 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
               <i data-lucide="columns-2" class="w-3.5 h-3.5"></i> 2-Col PDF View
             </button>
@@ -1124,6 +1127,9 @@
         </div>
         <button id="btn-cancel-swap" class="px-2.5 py-1 bg-white hover:bg-amber-100 border border-amber-300 rounded-lg text-[11px] font-bold text-amber-800 transition">Cancel Swap</button>
       </div>
+
+      <!-- Combined / Merged Heats Container (Pool Time Saver) -->
+      <div id="merged-heats-container" class="space-y-4"></div>
 
       <!-- Heat Sheets Container -->
       <div id="heatlist-container" class="space-y-4"></div>
@@ -3133,6 +3139,7 @@
       }
 
       function renderHeatList() {
+        if (typeof renderMergedHeats === 'function') renderMergedHeats();
         const container = document.getElementById('heatlist-container');
         const grpFilter = document.getElementById('heatlist-group-filter').value;
         const hlSort = document.getElementById('heatlist-sort').value;
@@ -8459,6 +8466,356 @@ Password: ${u.password}`;
         toast(`Added ${toAdd.length} event(s) to your Event Program!`, 'success');
       });
 
+      // ==================== SMALL-EVENT HEAT MERGER ====================
+      function getMergedHeats() {
+        if (typeof state === 'undefined' || !state) return [];
+        if (!Array.isArray(state.mergedHeats)) state.mergedHeats = [];
+        return state.mergedHeats;
+      }
+
+      function getHeatLaneCount() {
+        const overrideEl = document.getElementById('heatlist-lanes-override');
+        return Number(overrideEl && overrideEl.value) || (typeof state !== 'undefined' && state.meet ? Number(state.meet.lanes) : 8) || 8;
+      }
+
+      function getLaneOrderForMerge(laneCount) {
+        if (typeof getCenterOutLaneOrder === 'function') return getCenterOutLaneOrder(laneCount);
+        if (laneCount === 6) return [3, 4, 2, 5, 1, 6];
+        if (laneCount === 10) return [5, 6, 4, 7, 3, 8, 2, 9, 1, 10];
+        return [4, 5, 3, 6, 2, 7, 1, 8];
+      }
+
+      function buildCombinedHeats(mergeObj, laneCount) {
+        const entries = [];
+        const eventsMap = {};
+        (mergeObj.eventIds || []).forEach(evId => {
+          const ev = state.events.find(e => e.id === evId);
+          if (!ev) return;
+          eventsMap[evId] = ev;
+          state.entries.filter(en => en.eventId === evId).forEach(en => {
+            entries.push({ ...en, _origEvent: ev });
+          });
+        });
+        if (!entries.length) return { heats: [], events: Object.values(eventsMap), totalSwimmers: 0 };
+
+        entries.sort((a, b) => parseTimeToSeconds(a.seedTime) - parseTimeToSeconds(b.seedTime));
+        const numHeats = Math.ceil(entries.length / laneCount);
+        const laneOrder = getLaneOrderForMerge(laneCount);
+        const heats = Array.from({ length: numHeats }, (_, i) => ({ heatNum: i + 1, lanes: [] }));
+
+        // Fill slowest heat first, fastest swimmers in final heat center lanes
+        const rev = [...entries].reverse();
+        rev.forEach((en, idx) => {
+          const hIdx = Math.floor(idx / laneCount);
+          const posInHeat = idx % laneCount;
+          const targetHeat = heats[hIdx];
+          if (!targetHeat) return;
+          targetHeat.lanes.push({
+            ...en,
+            heat: targetHeat.heatNum,
+            lane: laneOrder[posInHeat % laneOrder.length]
+          });
+        });
+
+        heats.forEach(h => {
+          h.lanes.sort((a, b) => a.lane - b.lane);
+        });
+        return { heats, events: Object.values(eventsMap), totalSwimmers: entries.length };
+      }
+
+      function printCombinedHeatSlip(mergeId) {
+        const mh = getMergedHeats().find(x => x.id === mergeId);
+        if (!mh) return;
+        const laneCount = getHeatLaneCount();
+        const built = buildCombinedHeats(mh, laneCount);
+        const meetName = escapeHtml((state.meet && state.meet.name) || 'SwimMeet Pro');
+        const meetMeta = escapeHtml(`${(state.meet && state.meet.venue) || ''} ${(state.meet && state.meet.date) ? '• ' + state.meet.date : ''}`.trim());
+
+        const heatsHtml = built.heats.map(h => `
+          <div style="margin-top:16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;">
+            <div style="background:#1e293b;color:#fff;padding:8px 12px;font-weight:700;font-size:12px;display:flex;justify-content:space-between;">
+              <span>COMBINED HEAT ${h.heatNum} OF ${built.heats.length}</span>
+              <span>${h.lanes.length} / ${laneCount} Lanes</span>
+            </div>
+            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+              <thead>
+                <tr style="background:#f1f5f9;border-bottom:1px solid #cbd5e1;text-align:left;">
+                  <th style="padding:7px 8px;text-align:center;">Lane</th>
+                  <th style="padding:7px 8px;">Swimmer Name</th>
+                  <th style="padding:7px 8px;">Original Event (Keep Separate)</th>
+                  <th style="padding:7px 8px;text-align:center;">Age / Gen</th>
+                  <th style="padding:7px 8px;">Team / Club</th>
+                  <th style="padding:7px 8px;text-align:right;">Seed Time</th>
+                  <th style="padding:7px 8px;text-align:right;width:85px;">Finish Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${h.lanes.map(l => `
+                  <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:8px;text-align:center;font-weight:800;">${l.lane}</td>
+                    <td style="padding:8px;font-weight:700;">${escapeHtml(l.name)}</td>
+                    <td style="padding:8px;color:#4c1d95;font-weight:600;">#${l._origEvent.num} ${escapeHtml(l._origEvent.gender)} ${escapeHtml(l._origEvent.name)} (${escapeHtml(l._origEvent.ageGroup)})</td>
+                    <td style="padding:8px;text-align:center;">${escapeHtml(l.age || '-')} / ${escapeHtml(l.gender || '-')}</td>
+                    <td style="padding:8px;">${escapeHtml(l.team || 'Unattached')}</td>
+                    <td style="padding:8px;text-align:right;font-family:monospace;">${escapeHtml(formatTime(l.seedTime))}</td>
+                    <td style="padding:8px;border-left:1px dashed #cbd5e1;"></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `).join('');
+
+        const win = window.open('', '_blank', 'width=900,height=700');
+        if (!win) {
+          toast('Allow pop-ups to print the combined heat slip.', 'warning');
+          return;
+        }
+        win.document.write(`<!DOCTYPE html><html><head><title>${escapeHtml(mh.title)}</title>
+          <style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;} @media print{button{display:none;}}</style>
+        </head><body>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f172a;padding-bottom:10px;">
+            <div>
+              <div style="font-size:18px;font-weight:800;">${meetName}</div>
+              <div style="font-size:12px;color:#475569;">${meetMeta}</div>
+              <div style="font-size:14px;font-weight:700;color:#5b21b6;margin-top:6px;">${escapeHtml(mh.title)} — COMBINED HEAT SLIP</div>
+              <div style="font-size:11px;color:#64748b;margin-top:2px;">Swimmers race together to save pool time. Official results, medals &amp; team points remain SEPARATE per original event.</div>
+            </div>
+            <button onclick="window.print()" style="padding:8px 14px;background:#4f46e5;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">Print Slip</button>
+          </div>
+          ${heatsHtml}
+        </body></html>`);
+        win.document.close();
+      }
+
+      window.renderMergedHeats = function renderMergedHeats() {
+        const container = document.getElementById('merged-heats-container');
+        if (!container) return;
+        const list = getMergedHeats().filter(mh => (mh.eventIds || []).some(id => state.events.some(e => e.id === id)));
+        if (!list.length) {
+          container.innerHTML = '';
+          return;
+        }
+        const laneCount = getHeatLaneCount();
+
+        container.innerHTML = list.map(mh => {
+          const built = buildCombinedHeats(mh, laneCount);
+          const evPills = built.events.map(ev =>
+            `<span class="px-2 py-0.5 rounded-full bg-white/90 text-violet-900 border border-violet-200 text-[10px] font-bold">#${ev.num} ${escapeHtml(ev.gender)} ${escapeHtml(ev.name)} (${escapeHtml(ev.ageGroup)})</span>`
+          ).join('');
+
+          const heatsHtml = built.heats.map(h => `
+            <div class="border border-violet-200 rounded-xl overflow-hidden bg-white mt-3">
+              <div class="bg-violet-900 text-white px-4 py-1.5 flex items-center justify-between text-[11px] font-bold">
+                <span>COMBINED HEAT ${h.heatNum} OF ${built.heats.length}</span>
+                <span class="text-violet-200">${h.lanes.length} / ${laneCount} Lanes filled</span>
+              </div>
+              <div class="overflow-x-auto table-scroll">
+                <table class="w-full text-left text-xs">
+                  <thead>
+                    <tr class="bg-violet-50/70 border-b border-violet-100 text-[10px] uppercase tracking-wider text-slate-600">
+                      <th class="py-1.5 px-3 text-center">Lane</th>
+                      <th class="py-1.5 px-3">Swimmer Name</th>
+                      <th class="py-1.5 px-3">Original Event (Scored Separately)</th>
+                      <th class="py-1.5 px-3 text-center">Age / Gen</th>
+                      <th class="py-1.5 px-3">Team / Club</th>
+                      <th class="py-1.5 px-3 text-right">Seed Time</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${h.lanes.map(l => `
+                      <tr>
+                        <td class="py-2 px-3 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded-full bg-violet-100 text-violet-900 font-extrabold text-[11px]">${l.lane}</span></td>
+                        <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(l.name)}</td>
+                        <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-violet-50 border border-violet-200 text-violet-800 text-[10px] font-bold">#${l._origEvent.num} ${escapeHtml(l._origEvent.gender)} ${escapeHtml(l._origEvent.name)} • ${escapeHtml(l._origEvent.ageGroup)}</span></td>
+                        <td class="py-2 px-3 text-center text-slate-600">${escapeHtml(l.age || '-')} / ${escapeHtml(l.gender || '-')}</td>
+                        <td class="py-2 px-3 text-slate-600">${escapeHtml(l.team || 'Unattached')}</td>
+                        <td class="py-2 px-3 text-right font-mono font-semibold text-slate-800">${escapeHtml(formatTime(l.seedTime))}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `).join('');
+
+          return `
+            <div class="bg-gradient-to-br from-violet-50 to-indigo-50 border-2 border-violet-300 rounded-2xl p-4 shadow-sm print-card">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-full bg-violet-600 text-white text-[10px] font-extrabold uppercase tracking-wider">Combined Heat</span>
+                    <h3 class="text-sm sm:text-base font-extrabold text-violet-950">${escapeHtml(mh.title)}</h3>
+                    <span class="text-xs font-bold text-violet-700">${built.totalSwimmers} Swimmers</span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">${evPills}</div>
+                  <p class="text-[10px] font-semibold text-emerald-700">Results, medals &amp; team points remain 100% separate per original event.</p>
+                </div>
+                <div class="flex items-center gap-1.5 no-print">
+                  <button type="button" data-print-merge="${mh.id}" class="px-3 py-1.5 rounded-lg bg-white hover:bg-violet-100 text-violet-800 border border-violet-300 text-xs font-bold transition">Print Slip</button>
+                  <button type="button" data-unmerge="${mh.id}" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">Unmerge</button>
+                </div>
+              </div>
+              ${heatsHtml || '<p class="text-xs text-slate-500 mt-3 italic">No swimmer entries found in the selected events.</p>'}
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-print-merge]').forEach(btn => {
+          btn.addEventListener('click', () => printCombinedHeatSlip(btn.dataset.printMerge));
+        });
+        container.querySelectorAll('[data-unmerge]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.unmerge;
+            state.mergedHeats = getMergedHeats().filter(x => x.id !== id);
+            saveState();
+            renderHeatList();
+            toast('Combined heat unmerged — original events untouched.', 'info');
+          });
+        });
+      };
+
+      function updateMergeSummary() {
+        const checks = [...document.querySelectorAll('.merge-ev-check:checked')];
+        let swimmers = 0;
+        checks.forEach(c => { swimmers += Number(c.dataset.count || 0); });
+        const lanes = getHeatLaneCount();
+        const sumEl = document.getElementById('merge-selection-summary');
+        const capEl = document.getElementById('merge-capacity-badge');
+        if (sumEl) sumEl.textContent = `Selected: ${checks.length} events • ${swimmers} swimmers`;
+        if (capEl) {
+          if (swimmers <= lanes) {
+            capEl.textContent = `${swimmers} / ${lanes} Lanes (1 Heat)`;
+            capEl.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold';
+          } else {
+            const numH = Math.ceil(swimmers / lanes);
+            capEl.textContent = `${swimmers} swimmers (${numH} Combined Heats)`;
+            capEl.className = 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold';
+          }
+        }
+      }
+
+      function renderMergeModalBody() {
+        const tbody = document.getElementById('merge-events-tbody');
+        if (!tbody) return;
+        const activeIds = new Set();
+        getMergedHeats().forEach(mh => (mh.eventIds || []).forEach(id => activeIds.add(id)));
+
+        const sorted = [...state.events].sort((a, b) => a.num - b.num);
+        if (!sorted.length) {
+          tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">No events available yet.</td></tr>';
+        } else {
+          tbody.innerHTML = sorted.map(ev => {
+            const cnt = state.entries.filter(en => en.eventId === ev.id).length;
+            const isSmall = cnt > 0 && cnt <= 3;
+            const isMerged = activeIds.has(ev.id);
+            return `
+              <tr class="${isSmall ? 'bg-violet-50/50' : ''} hover:bg-slate-50">
+                <td class="py-2 px-3">
+                  <input type="checkbox" class="merge-ev-check rounded border-slate-300 text-violet-600 focus:ring-violet-500" value="${ev.id}" data-count="${cnt}" ${cnt === 0 ? 'disabled' : ''} />
+                </td>
+                <td class="py-2 px-2 font-bold text-slate-700">#${ev.num}</td>
+                <td class="py-2 px-2 font-semibold text-slate-900">${escapeHtml(ev.gender)} ${escapeHtml(ev.name)} ${isMerged ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 text-[9px] font-bold uppercase">Merged</span>' : ''}</td>
+                <td class="py-2 px-2 text-slate-600">${escapeHtml(ev.ageGroup)}</td>
+                <td class="py-2 px-3 text-right font-bold ${isSmall ? 'text-violet-700' : 'text-slate-600'}">${cnt}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+        tbody.querySelectorAll('.merge-ev-check').forEach(ch => ch.addEventListener('change', updateMergeSummary));
+        updateMergeSummary();
+
+        const wrap = document.getElementById('existing-merged-list-wrap');
+        const listEl = document.getElementById('existing-merged-list');
+        const existing = getMergedHeats();
+        if (wrap && listEl) {
+          if (!existing.length) {
+            wrap.classList.add('hidden');
+            listEl.innerHTML = '';
+          } else {
+            wrap.classList.remove('hidden');
+            listEl.innerHTML = existing.map(mh => `
+              <div class="flex items-center justify-between gap-2 bg-violet-50 border border-violet-200 rounded-lg px-3 py-1.5 text-xs">
+                <span class="font-bold text-violet-900 truncate">${escapeHtml(mh.title)} (${(mh.eventIds || []).length} events)</span>
+                <button type="button" data-modal-unmerge="${mh.id}" class="text-[11px] font-bold text-rose-600 hover:underline shrink-0">Unmerge</button>
+              </div>
+            `).join('');
+            listEl.querySelectorAll('[data-modal-unmerge]').forEach(btn => {
+              btn.addEventListener('click', () => {
+                state.mergedHeats = getMergedHeats().filter(x => x.id !== btn.dataset.modalUnmerge);
+                saveState();
+                renderMergeModalBody();
+                renderHeatList();
+              });
+            });
+          }
+        }
+      }
+
+      const openBtn = document.getElementById('btn-open-merge-heats');
+      if (openBtn) openBtn.addEventListener('click', () => {
+        document.getElementById('merge-heat-title').value = '';
+        renderMergeModalBody();
+        document.getElementById('modal-merge-heats').classList.remove('hidden');
+      });
+
+      ['btn-close-merge-heats', 'btn-cancel-merge-heats'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', () => document.getElementById('modal-merge-heats').classList.add('hidden'));
+      });
+
+      document.querySelectorAll('.btn-auto-small').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const maxCnt = Number(btn.dataset.autoSmall || 3);
+          let selected = 0;
+          document.querySelectorAll('.merge-ev-check').forEach(ch => {
+            const cnt = Number(ch.dataset.count || 0);
+            ch.checked = cnt > 0 && cnt <= maxCnt;
+            if (ch.checked) selected++;
+          });
+          updateMergeSummary();
+          toast(selected ? `Selected ${selected} event(s) with ≤ ${maxCnt} swimmers.` : `No events found with ≤ ${maxCnt} swimmers.`, selected ? 'info' : 'warning');
+        });
+      });
+
+      const clearBtn = document.getElementById('btn-clear-merge-sel');
+      if (clearBtn) clearBtn.addEventListener('click', () => {
+        document.querySelectorAll('.merge-ev-check').forEach(ch => { ch.checked = false; });
+        updateMergeSummary();
+      });
+
+      const confirmBtn = document.getElementById('btn-confirm-merge-heats');
+      if (confirmBtn) confirmBtn.addEventListener('click', () => {
+        const checkedIds = [...document.querySelectorAll('.merge-ev-check:checked')].map(ch => ch.value);
+        if (checkedIds.length < 2) {
+          toast('Select at least 2 events to merge into a combined heat.', 'warning');
+          return;
+        }
+        let title = (document.getElementById('merge-heat-title').value || '').trim();
+        if (!title) {
+          const evObjs = checkedIds.map(id => state.events.find(e => e.id === id)).filter(Boolean);
+          const uniqueNames = [...new Set(evObjs.map(e => e.name))];
+          title = uniqueNames.length === 1
+            ? `Combined ${uniqueNames[0]} (${evObjs.map(e => '#' + e.num).join(', ')})`
+            : `Combined Events (${evObjs.map(e => '#' + e.num).join(', ')})`;
+        }
+        getMergedHeats().push({
+          id: 'mh-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          title,
+          eventIds: checkedIds,
+          createdAt: new Date().toISOString()
+        });
+        saveState();
+        renderHeatList();
+        document.getElementById('modal-merge-heats').classList.add('hidden');
+        toast(`Created "${title}"! Results stay separate per event.`, 'success');
+      });
+
+      // Render immediately if Heat List is already visible
+      if (typeof state !== 'undefined' && state && document.getElementById('merged-heats-container')) {
+        window.renderMergedHeats();
+      }
+
       // Initial render gated by auth session + start live cloud sync
       applySessionUI(getCurrentUser());
       initSupabaseCloud().then(() => { pullLoginLogsFromCloud(); pullLedStateFromCloud(); pullLedBgFromCloud(); });
@@ -8570,5 +8927,70 @@ Password: ${u.password}`;
       }
     })();
   </script>
+
+  <!-- ==================== MODAL: SMALL-EVENT HEAT MERGER ==================== -->
+  <div id="modal-merge-heats" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 bg-gradient-to-r from-violet-700 to-indigo-700 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold flex items-center gap-2">
+            <span>Merge Small-Event Heats</span>
+            <span class="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider">Pool Time Saver</span>
+          </h3>
+          <p class="text-[11px] text-violet-100 mt-0.5">Combine small events (e.g. 1–2 swimmers in 800m / 1500m) into one pooled heat. Results, medals &amp; points stay 100% separate per event.</p>
+        </div>
+        <button type="button" id="btn-close-merge-heats" class="text-white/80 hover:text-white text-2xl font-bold leading-none px-1">&times;</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Combined Heat Title (Optional)</label>
+            <input id="merge-heat-title" type="text" placeholder="Auto-generated if blank (e.g. Combined 800m Free)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-violet-500" />
+          </div>
+          <div class="flex flex-col justify-end">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-semibold text-slate-600">Quick Select:</span>
+              <button type="button" data-auto-small="2" class="btn-auto-small px-2.5 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-[11px] font-bold transition">&le; 2 Swimmers</button>
+              <button type="button" data-auto-small="3" class="btn-auto-small px-2.5 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-[11px] font-bold transition">&le; 3 Swimmers</button>
+              <button type="button" data-auto-small="4" class="btn-auto-small px-2.5 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-[11px] font-bold transition">&le; 4 Swimmers</button>
+              <button type="button" id="btn-clear-merge-sel" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-semibold transition">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs">
+          <div id="merge-selection-summary" class="font-bold text-slate-700">Selected: 0 events • 0 swimmers</div>
+          <div id="merge-capacity-badge" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[11px] font-bold">0 / 8 Lanes</div>
+        </div>
+
+        <div class="border border-slate-200 rounded-xl overflow-hidden max-h-64 overflow-y-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="sticky top-0 bg-slate-100 text-slate-600 uppercase text-[10px]">
+              <tr>
+                <th class="py-2 px-3 w-8"></th>
+                <th class="py-2 px-2">Ev #</th>
+                <th class="py-2 px-2">Event</th>
+                <th class="py-2 px-2">Group</th>
+                <th class="py-2 px-3 text-right">Swimmers</th>
+              </tr>
+            </thead>
+            <tbody id="merge-events-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div id="existing-merged-list-wrap" class="hidden space-y-2 pt-2 border-t border-slate-200">
+          <div class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Active Combined Heats</div>
+          <div id="existing-merged-list" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+        <button type="button" id="btn-cancel-merge-heats" class="px-4 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-700 transition">Close</button>
+        <button type="button" id="btn-confirm-merge-heats" class="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-sm transition">Create Combined Heat</button>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
