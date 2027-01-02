@@ -88,11 +88,52 @@
     }
     body.show-2col-screen #heatlist-container { display: none; }
     body.show-2col-screen #heatlist-print-2col { display: block; }
+    .hs2-print-frame {
+      width: 100%;
+      border-collapse: collapse;
+      border: none;
+    }
+    .hs2-print-frame > thead > tr > td,
+    .hs2-print-frame > tbody > tr > td,
+    .hs2-print-frame > tfoot > tr > td {
+      padding: 0;
+      border: none;
+      vertical-align: top;
+    }
+    .hs2-print-frame > thead { display: table-header-group; }
+    .hs2-print-frame > tfoot { display: table-footer-group; }
     .hs2-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       text-align: center;
       padding-bottom: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       border-bottom: 1.5px solid #000;
+    }
+    .hs2-banner-logo-slot {
+      width: 82px;
+      min-width: 82px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .hs2-banner-logo-slot.left { justify-content: flex-start; }
+    .hs2-banner-logo-slot.right { justify-content: flex-end; }
+    .hs2-banner-logo-slot img {
+      max-height: 46px;
+      max-width: 82px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+    }
+    .hs2-banner-center {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
     }
     .hs2-banner-title {
       font-size: 16px;
@@ -195,6 +236,11 @@
     @media print {
       #heatlist-print-2col { border: none !important; box-shadow: none !important; padding: 0 !important; }
       body.print-2col-mode .print-only { display: none !important; }
+      body.print-2col-mode .hs2-print-frame { width: 100% !important; }
+      body.print-2col-mode .hs2-print-frame > thead { display: table-header-group !important; }
+      body.print-2col-mode .hs2-print-frame > tfoot { display: table-footer-group !important; }
+      body.print-2col-mode .hs2-banner { padding-bottom: 6px !important; margin-bottom: 8px !important; }
+      body.print-2col-mode .hs2-footer { margin-top: 8px !important; padding-top: 4px !important; }
       .hs2-grid { column-count: 2 !important; column-gap: 18px !important; }
     }
     /* Printable Merit & Participation Certificates */
@@ -744,19 +790,19 @@
   <!-- Print Header (visible only when printing) -->
   <div class="print-only border-b-2 border-slate-800 pb-3 mb-4 px-2">
     <div class="flex justify-between items-center gap-3">
-      <div class="flex items-center gap-3">
-        <img id="print-brand-logo" src="" alt="Meet Logo" class="hidden h-12 max-w-[90px] object-contain" />
-        <div>
-          <h1 id="print-meet-name" class="text-xl font-extrabold uppercase tracking-tight">Chennai Open Aquatic Championship 2026</h1>
-          <p id="print-meet-meta" class="text-xs text-slate-600 mt-0.5">Venue • Date • 25m SCM • 8 Lanes</p>
+      <div class="w-20 min-w-[80px] flex items-center justify-start">
+        <img id="print-brand-logo" src="" alt="Meet Logo" class="hidden h-12 max-w-[80px] object-contain" />
+      </div>
+      <div class="flex-1 text-center min-w-0">
+        <h1 id="print-meet-name" class="text-xl font-extrabold uppercase tracking-tight">Chennai Open Aquatic Championship 2026</h1>
+        <p id="print-meet-meta" class="text-xs text-slate-600 mt-0.5">Venue • Date • 25m SCM • 8 Lanes</p>
+        <div class="mt-1 flex items-center justify-center gap-2">
+          <span id="print-doc-type" class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 border border-slate-800 rounded">HEAT SHEET</span>
+          <span id="print-timestamp" class="text-[10px] text-slate-500"></span>
         </div>
       </div>
-      <div class="flex items-center gap-3 text-right">
-        <img id="print-sponsor-logo" src="" alt="Sponsor Logo" class="hidden h-10 max-w-[90px] object-contain" />
-        <div>
-          <span id="print-doc-type" class="text-sm font-bold uppercase tracking-wider px-2 py-1 border border-slate-800 rounded">HEAT SHEET</span>
-          <p id="print-timestamp" class="text-[10px] text-slate-500 mt-1"></p>
-        </div>
+      <div class="w-20 min-w-[80px] flex items-center justify-end">
+        <img id="print-sponsor-logo" src="" alt="Sponsor Logo" class="hidden h-12 max-w-[80px] object-contain" />
       </div>
     </div>
   </div>
@@ -5915,17 +5961,44 @@
 
         const m = state.meet;
         const printedDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+        const meetLogoHtml = m.logo ? `<img src="${escapeHtml(m.logo)}" alt="Meet Logo" />` : '';
+        const sponsorLogoHtml = m.sponsorLogo ? `<img src="${escapeHtml(m.sponsorLogo)}" alt="Sponsor Logo" />` : '';
+        const hostLabel = m.host ? escapeHtml(m.host) + ' • SwimMeet Pro' : 'SwimMeet Pro';
         return `
-          <div class="hs2-banner">
-            <div class="hs2-banner-title">${escapeHtml(m.name)}</div>
-            <div class="hs2-banner-sub">START LIST | ${escapeHtml(m.venue || m.course)} | ${escapeHtml(m.date || '')}</div>
-          </div>
-          <div class="hs2-grid">${blocks.join('')}</div>
-          <div class="hs2-footer">
-            <span>Printed on ${escapeHtml(printedDate)}</span>
-            <span>SwimMeet Pro</span>
-            <span>${escapeHtml(m.course)} • ${escapeHtml(m.lanes)} Lanes</span>
-          </div>`;
+          <table class="hs2-print-frame">
+            <thead>
+              <tr>
+                <td>
+                  <div class="hs2-banner">
+                    <div class="hs2-banner-logo-slot left">${meetLogoHtml}</div>
+                    <div class="hs2-banner-center">
+                      <div class="hs2-banner-title">${escapeHtml(m.name)}</div>
+                      <div class="hs2-banner-sub">START LIST | ${escapeHtml(m.venue || m.course)} | ${escapeHtml(m.date || '')}</div>
+                    </div>
+                    <div class="hs2-banner-logo-slot right">${sponsorLogoHtml}</div>
+                  </div>
+                </td>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <div class="hs2-grid">${blocks.join('')}</div>
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>
+                  <div class="hs2-footer">
+                    <span>Printed on ${escapeHtml(printedDate)}</span>
+                    <span>${hostLabel}</span>
+                    <span>${escapeHtml(m.course)} • ${escapeHtml(m.lanes)} Lanes</span>
+                  </div>
+                </td>
+              </tr>
+            </tfoot>
+          </table>`;
       }
 
       document.getElementById('btn-toggle-2col-view').addEventListener('click', () => {
@@ -8980,22 +9053,56 @@ Password: ${u.password}`;
           toast('Allow pop-ups to print the combined heat slip.', 'warning');
           return;
         }
+        const chsPrintedDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+        const chsHostLabel = (state.meet && state.meet.host) ? escapeHtml(state.meet.host) + ' • SwimMeet Pro' : 'SwimMeet Pro';
         win.document.write(`<!DOCTYPE html><html><head><title>${escapeHtml(mh.title)}</title>
-          <style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;} @media print{button{display:none;}}</style>
+          <style>
+            body{font-family:Arial,sans-serif;padding:18px 22px;color:#0f172a;margin:0;}
+            .chs-frame{width:100%;border-collapse:collapse;}
+            .chs-frame > thead{display:table-header-group;}
+            .chs-frame > tfoot{display:table-footer-group;}
+            .chs-frame > thead > tr > td,.chs-frame > tbody > tr > td,.chs-frame > tfoot > tr > td{padding:0;border:none;}
+            .chs-logo-slot{width:82px;min-width:82px;height:48px;display:flex;align-items:center;flex-shrink:0;}
+            .chs-logo-slot img{max-height:46px;max-width:82px;object-fit:contain;}
+            .chs-footer{margin-top:12px;padding-top:5px;border-top:1px solid #334155;display:flex;justify-content:space-between;font-size:10px;color:#475569;}
+            @media print{.no-print{display:none!important;} body{padding:0;}}
+          </style>
         </head><body>
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f172a;padding-bottom:10px;">
-            <div style="display:flex;align-items:center;gap:12px;">
-              ${(state.meet && state.meet.logo) ? `<img src="${state.meet.logo}" alt="Logo" style="height:46px;max-width:80px;object-fit:contain;" />` : ''}
-              <div>
-              <div style="font-size:18px;font-weight:800;">${meetName}</div>
-              <div style="font-size:12px;color:#475569;">${meetMeta}</div>
-              <div style="font-size:14px;font-weight:700;color:#5b21b6;margin-top:6px;">${escapeHtml(mh.title)} — COMBINED HEAT SLIP</div>
-              <div style="font-size:11px;color:#64748b;margin-top:2px;">Swimmers race together to save pool time. Official results, medals &amp; team points remain SEPARATE per original event.</div>
-              </div>
-            </div>
+          <div class="no-print" style="text-align:right;margin-bottom:10px;">
             <button onclick="window.print()" style="padding:8px 14px;background:#4f46e5;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">Print Slip</button>
           </div>
-          ${heatsHtml}
+          <table class="chs-frame">
+            <thead>
+              <tr><td>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:10px;">
+                  <div class="chs-logo-slot" style="justify-content:flex-start;">
+                    ${(state.meet && state.meet.logo) ? `<img src="${escapeHtml(state.meet.logo)}" alt="Meet Logo" />` : ''}
+                  </div>
+                  <div style="flex:1;text-align:center;min-width:0;">
+                    <div style="font-size:18px;font-weight:800;text-transform:uppercase;">${meetName}</div>
+                    <div style="font-size:12px;color:#475569;">${meetMeta}</div>
+                    <div style="font-size:13px;font-weight:700;color:#5b21b6;margin-top:4px;">${escapeHtml(mh.title)} — COMBINED HEAT SLIP</div>
+                    <div style="font-size:10px;color:#64748b;margin-top:2px;">Swimmers race together to save pool time. Official results, medals &amp; team points remain SEPARATE per original event.</div>
+                  </div>
+                  <div class="chs-logo-slot" style="justify-content:flex-end;">
+                    ${(state.meet && state.meet.sponsorLogo) ? `<img src="${escapeHtml(state.meet.sponsorLogo)}" alt="Sponsor Logo" />` : ''}
+                  </div>
+                </div>
+              </td></tr>
+            </thead>
+            <tbody>
+              <tr><td>${heatsHtml}</td></tr>
+            </tbody>
+            <tfoot>
+              <tr><td>
+                <div class="chs-footer">
+                  <span>Printed on ${escapeHtml(chsPrintedDate)}</span>
+                  <span>${chsHostLabel}</span>
+                  <span>${escapeHtml((state.meet && state.meet.course) || '')} • ${escapeHtml((state.meet && state.meet.lanes) || '')} Lanes</span>
+                </div>
+              </td></tr>
+            </tfoot>
+          </table>
         </body></html>`);
         win.document.close();
       }
