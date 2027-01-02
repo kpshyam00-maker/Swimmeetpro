@@ -540,6 +540,15 @@
       <!-- Login Form -->
       <form id="form-login" class="px-6 py-5 space-y-4">
         <div id="login-error" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
+        <div id="login-waiting-box" class="hidden rounded-xl bg-amber-50 border border-amber-300 p-3 space-y-2 text-xs text-amber-900">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-extrabold flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-500 ticker-dot"></span> Waiting for Owner Approval...
+            </span>
+            <button type="button" id="btn-cancel-login-req" class="text-[11px] font-bold text-rose-600 hover:underline">Cancel</button>
+          </div>
+          <p id="login-waiting-detail" class="text-[11px] text-amber-800 leading-snug">Your request has been sent to the Meet Owner. This page will open automatically once approved.</p>
+        </div>
         <div>
           <label for="login-email" class="block text-xs font-semibold text-slate-700 mb-1">Login ID / Email</label>
           <input id="login-email" type="text" required placeholder="Enter your Login ID or Email" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500" />
@@ -727,6 +736,8 @@
 
   <!-- Main Content -->
   <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1">
+    <!-- Live Owner Login Approval Banner (Owner-only when pending requests exist) -->
+    <div id="owner-approval-banner" class="hidden mb-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-lg border border-amber-300/60 p-4 space-y-2.5 no-print"></div>
 
     <!-- ==================== TAB 1: MEET & EVENTS ==================== -->
     <section id="tab-setup" class="space-y-6">
@@ -1803,6 +1814,23 @@
     </section>
     <!-- ==================== TAB 6: USERS & ACCESS (OWNER ONLY) ==================== -->
     <section id="tab-users" class="hidden space-y-6">
+      <!-- Owner Login Approval Gate Card -->
+      <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Login Approvals (Owner Security Gate)
+            </h2>
+            <p class="text-xs text-slate-500">When ON, any volunteer/staff trying to log in must wait until you click <strong>Approve</strong>.</p>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 cursor-pointer">
+            <input id="toggle-require-login-approval" type="checkbox" checked class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Require Owner Approval
+          </label>
+        </div>
+        <div id="owner-pending-approvals-list" class="space-y-2 text-xs text-slate-500">No pending login requests right now.</div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Create / Edit User Form -->
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm lg:col-span-1 space-y-4">
@@ -6772,6 +6800,11 @@ Password: ${u.password}`;
           return;
         }
         errBox.classList.add('hidden');
+        const requiresApproval = !found.isOwner && (state.meet.requireLoginApproval !== false);
+        if (requiresApproval && typeof startPendingLoginRequest === 'function') {
+          startPendingLoginRequest(found);
+          return;
+        }
         const sessionUser = {
           id: found.id,
           name: found.name,
@@ -6783,6 +6816,7 @@ Password: ${u.password}`;
         setCurrentUser(sessionUser);
         recordLoginEvent({ name: found.name, email: found.email, role: found.role, isOwner: Boolean(found.isOwner), status: 'Signed In' });
         applySessionUI(sessionUser);
+        if (typeof refreshPendingApprovalsUI === 'function') refreshPendingApprovalsUI();
         toast(`Welcome, ${found.name}!`, 'success');
       });
 
@@ -9470,6 +9504,231 @@ Password: ${u.password}`;
       });
 
       updateUndoButtonsUI();
+
+
+      // ==================== OWNER LOGIN APPROVAL GATE ====================
+      const APPROVALS_KEY = 'swimmeet_pro_login_approvals_v1';
+      let activePendingReqId = null;
+      let activePendingUser = null;
+      let approvalPollTimer = null;
+
+      function loadApprovalsLocal() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(APPROVALS_KEY) || '[]');
+          return Array.isArray(arr) ? arr : [];
+        } catch (_) { return []; }
+      }
+      function saveApprovalsLocal(list) {
+        try { localStorage.setItem(APPROVALS_KEY, JSON.stringify(list.slice(-50))); } catch (_) {}
+      }
+      function getApprovalsRoomId() {
+        try { return (loadCloudCfg().roomId || 'default-meet') + '__login_approvals'; } catch (_) { return 'default-meet__login_approvals'; }
+      }
+
+      async function pushApprovalsToCloud(list) {
+        saveApprovalsLocal(list);
+        if (!supaClient) return;
+        try {
+          await supaClient.from('meet_sync').upsert({
+            id: getApprovalsRoomId(),
+            meet_data: { requests: list.slice(-50), updatedAt: new Date().toISOString() },
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'id' });
+        } catch (_) {}
+      }
+
+      async function pullApprovalsFromCloud() {
+        if (!supaClient) return loadApprovalsLocal();
+        try {
+          const { data, error } = await supaClient
+            .from('meet_sync')
+            .select('meet_data')
+            .eq('id', getApprovalsRoomId())
+            .maybeSingle();
+          if (!error && data && data.meet_data && Array.isArray(data.meet_data.requests)) {
+            saveApprovalsLocal(data.meet_data.requests);
+            return data.meet_data.requests;
+          }
+        } catch (_) {}
+        return loadApprovalsLocal();
+      }
+
+      function clearPendingLoginWait() {
+        activePendingReqId = null;
+        activePendingUser = null;
+        if (approvalPollTimer) {
+          clearInterval(approvalPollTimer);
+          approvalPollTimer = null;
+        }
+        const waitBox = document.getElementById('login-waiting-box');
+        if (waitBox) waitBox.classList.add('hidden');
+      }
+
+      async function startPendingLoginRequest(userObj) {
+        clearPendingLoginWait();
+        const reqId = 'lr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+        const devInfo = (typeof detectDeviceInfo === 'function') ? detectDeviceInfo() : 'Browser';
+        const newReq = {
+          id: reqId,
+          userId: userObj.id,
+          name: userObj.name,
+          email: userObj.email,
+          role: userObj.role,
+          device: devInfo,
+          status: 'pending',
+          requestedAt: new Date().toLocaleTimeString(),
+          ts: Date.now()
+        };
+        activePendingReqId = reqId;
+        activePendingUser = userObj;
+
+        const existing = await pullApprovalsFromCloud();
+        const cleaned = existing.filter(x => x.status !== 'pending' || x.email !== userObj.email);
+        cleaned.push(newReq);
+        await pushApprovalsToCloud(cleaned);
+
+        const waitBox = document.getElementById('login-waiting-box');
+        const waitDetail = document.getElementById('login-waiting-detail');
+        if (waitDetail) waitDetail.textContent = `Request sent for ${userObj.name} (${devInfo}). Waiting for Meet Owner to click Approve...`;
+        if (waitBox) waitBox.classList.remove('hidden');
+
+        approvalPollTimer = setInterval(async () => {
+          if (!activePendingReqId || !activePendingUser) {
+            clearPendingLoginWait();
+            return;
+          }
+          const list = await pullApprovalsFromCloud();
+          const mine = list.find(x => x.id === activePendingReqId);
+          if (!mine) return;
+          if (mine.status === 'approved') {
+            const approvedUser = activePendingUser;
+            clearPendingLoginWait();
+            const sessionUser = {
+              id: approvedUser.id,
+              name: approvedUser.name,
+              email: approvedUser.email,
+              role: approvedUser.role,
+              isOwner: Boolean(approvedUser.isOwner),
+              permissions: approvedUser.permissions || {}
+            };
+            setCurrentUser(sessionUser);
+            recordLoginEvent({ name: approvedUser.name, email: approvedUser.email, role: approvedUser.role, isOwner: false, status: 'Signed In' });
+            applySessionUI(sessionUser);
+            toast(`Approved! Welcome, ${approvedUser.name}!`, 'success');
+          } else if (mine.status === 'denied') {
+            const deniedUser = activePendingUser;
+            clearPendingLoginWait();
+            const errBox = document.getElementById('login-error');
+            if (errBox) {
+              errBox.textContent = 'Login request denied by the Meet Owner.';
+              errBox.classList.remove('hidden');
+            }
+            recordLoginEvent({ name: deniedUser.name, email: deniedUser.email, role: deniedUser.role, isOwner: false, status: 'Denied' });
+          }
+        }, 3000);
+      }
+
+      const btnCancelReq = document.getElementById('btn-cancel-login-req');
+      if (btnCancelReq) btnCancelReq.addEventListener('click', async () => {
+        const rid = activePendingReqId;
+        clearPendingLoginWait();
+        if (rid) {
+          const list = await pullApprovalsFromCloud();
+          const updated = list.filter(x => x.id !== rid);
+          await pushApprovalsToCloud(updated);
+        }
+        toast('Login request cancelled.', 'info');
+      });
+
+      async function decideLoginRequest(reqId, decision) {
+        const list = await pullApprovalsFromCloud();
+        const item = list.find(x => x.id === reqId);
+        if (!item) return;
+        item.status = decision; // 'approved' | 'denied'
+        item.decidedAt = new Date().toLocaleTimeString();
+        await pushApprovalsToCloud(list);
+        toast(decision === 'approved' ? `Approved login for ${item.name}!` : `Denied login for ${item.name}.`, decision === 'approved' ? 'success' : 'warning');
+        renderApprovalsFromList(list);
+      }
+
+      function renderApprovalsFromList(list) {
+        const curr = getCurrentUser();
+        const isOwnerNow = curr && curr.isOwner;
+        const pending = (list || []).filter(x => x.status === 'pending');
+
+        const toggleEl = document.getElementById('toggle-require-login-approval');
+        if (toggleEl) toggleEl.checked = (state.meet.requireLoginApproval !== false);
+
+        const banner = document.getElementById('owner-approval-banner');
+        const listBox = document.getElementById('owner-pending-approvals-list');
+
+        if (!isOwnerNow) {
+          if (banner) { banner.classList.add('hidden'); banner.innerHTML = ''; }
+          return;
+        }
+
+        const renderRow = (r, isBanner) => `
+          <div class="flex flex-wrap items-center justify-between gap-2 ${isBanner ? 'bg-white/15 border border-white/25 text-white' : 'bg-amber-50 border border-amber-200 text-slate-800'} rounded-xl px-3 py-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-extrabold">${escapeHtml(r.name)} <span class="font-normal opacity-85">(${escapeHtml(r.role || 'Staff')})</span></div>
+              <div class="text-[11px] opacity-85 truncate">${escapeHtml(r.email)} • ${escapeHtml(r.device || 'Device')} • ${escapeHtml(r.requestedAt || '')}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-approve-req="${r.id}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition">Approve</button>
+              <button type="button" data-deny-req="${r.id}" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] transition">Deny</button>
+            </div>
+          </div>
+        `;
+
+        if (banner) {
+          if (pending.length) {
+            banner.innerHTML =
+              `<div class="text-xs font-extrabold uppercase tracking-wider flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-white ticker-dot"></span> ${pending.length} Login Approval Request${pending.length === 1 ? '' : 's'} Pending</div>` +
+              pending.map(r => renderRow(r, true)).join('');
+            banner.classList.remove('hidden');
+          } else {
+            banner.classList.add('hidden');
+            banner.innerHTML = '';
+          }
+        }
+
+        if (listBox) {
+          if (pending.length) {
+            listBox.innerHTML = pending.map(r => renderRow(r, false)).join('');
+          } else {
+            listBox.innerHTML = '<div class="text-xs text-slate-400 italic">No pending login requests right now.</div>';
+          }
+        }
+
+        document.querySelectorAll('[data-approve-req]').forEach(btn => {
+          btn.addEventListener('click', () => decideLoginRequest(btn.dataset.approveReq, 'approved'));
+        });
+        document.querySelectorAll('[data-deny-req]').forEach(btn => {
+          btn.addEventListener('click', () => decideLoginRequest(btn.dataset.denyReq, 'denied'));
+        });
+      }
+
+      async function refreshPendingApprovalsUI() {
+        const curr = getCurrentUser();
+        if (!curr || !curr.isOwner) return;
+        const list = await pullApprovalsFromCloud();
+        renderApprovalsFromList(list);
+      }
+
+      const toggleApprEl = document.getElementById('toggle-require-login-approval');
+      if (toggleApprEl) toggleApprEl.addEventListener('change', (e) => {
+        state.meet.requireLoginApproval = Boolean(e.target.checked);
+        saveState();
+        toast(state.meet.requireLoginApproval ? 'Owner Login Approval Gate turned ON.' : 'Owner Login Approval Gate turned OFF.', 'info');
+      });
+
+      // Poll cloud every 4 seconds when Owner is logged in so pending approvals pop up live!
+      setInterval(() => {
+        const curr = getCurrentUser();
+        if (curr && curr.isOwner && supaClient) {
+          refreshPendingApprovalsUI();
+        }
+      }, 4000);
 
       // Initial render gated by auth session + start live cloud sync
       applySessionUI(getCurrentUser());
