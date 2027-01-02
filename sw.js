@@ -1,4 +1,4 @@
-const CACHE_NAME = 'swimmeet-pro-v1';
+const CACHE_NAME = 'swimmeet-pro-v2';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -18,9 +18,14 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -33,9 +38,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML & app shell so GitHub Pages updates appear immediately
+  // Always prefer fresh network response (no-store for icons/manifest/html so updates appear fast)
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.status === 200 && url.origin === self.location.origin) {
           const copy = res.clone();

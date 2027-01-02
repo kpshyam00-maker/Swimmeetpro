@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SwimMeet Pro — Swimming Meet Manager</title>
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json?v=2" />
   <meta name="theme-color" content="#0c4a6e" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SwimMeet Pro" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png?v=2" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -618,6 +618,9 @@
         </div>
         <div class="flex items-center gap-2">
           <img id="pub-sponsor-logo" src="" alt="Sponsor" class="hidden h-8 max-w-[90px] object-contain rounded-lg bg-white/95 px-1.5 py-0.5 border border-white/30" />
+          <button type="button" data-app-update-btn title="Fetch latest app update, logo & features" class="app-update-btn px-2.5 py-1.5 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 border border-sky-300/40 text-white text-xs font-bold flex items-center gap-1 transition">
+            <span>&#8635;</span> <span class="hidden sm:inline">Update</span>
+          </button>
           <button type="button" data-theme-toggle title="Toggle Light / Dark Mode" class="theme-toggle-btn px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold flex items-center gap-1 transition">
             <span class="theme-toggle-icon">🌙</span>
           </button>
@@ -723,6 +726,9 @@
           </button>
           <button type="button" data-theme-toggle title="Toggle Light / Dark Mode (Night Pool Theme)" class="theme-toggle-btn px-2.5 py-1.5 rounded-lg bg-ocean-800/80 hover:bg-ocean-700 text-sky-100 border border-ocean-700 text-xs font-bold flex items-center gap-1 transition">
             <span class="theme-toggle-icon">🌙</span>
+          </button>
+          <button type="button" data-app-update-btn title="Check & apply latest app update (clears old cache, keeps meet data safe)" class="app-update-btn px-2.5 py-1.5 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 text-sky-100 border border-sky-400/40 text-xs font-semibold flex items-center gap-1 transition">
+            <span>&#8635;</span> <span class="hidden sm:inline">Update</span>
           </button>
           <button type="button" data-pwa-install-btn title="Install SwimMeet Pro on this device (Free, no Play Store)" class="pwa-install-btn px-2.5 py-1.5 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-100 border border-emerald-400/40 text-xs font-semibold flex items-center gap-1 transition">
             <i data-lucide="download" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Install</span>
@@ -10124,9 +10130,54 @@ Password: ${u.password}`;
 
       hideInstallButtonsIfInstalled();
 
+      async function forceAppUpdate(btn) {
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = '<span>&#8635;</span> <span class="hidden sm:inline">Updating...</span>';
+        }
+        try {
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            for (const reg of regs) {
+              try { await reg.update(); } catch (_) {}
+              if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+              try { await reg.unregister(); } catch (_) {}
+            }
+          }
+          if (window.caches) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(k => caches.delete(k)));
+          }
+        } catch (_) {}
+        const hash = window.location.hash || '';
+        const cleanUrl = window.location.origin + window.location.pathname + '?v=' + Date.now() + hash;
+        window.location.replace(cleanUrl);
+      }
+
+      document.querySelectorAll('[data-app-update-btn]').forEach(btn => {
+        btn.addEventListener('click', () => forceAppUpdate(btn));
+      });
+
       if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
+          navigator.serviceWorker.register('./sw.js?v=2', { updateViaCache: 'none' })
+            .then((reg) => {
+              try { reg.update(); } catch (_) {}
+              reg.addEventListener('updatefound', () => {
+                const nw = reg.installing;
+                if (!nw) return;
+                nw.addEventListener('statechange', () => {
+                  if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                    document.querySelectorAll('[data-app-update-btn]').forEach(b => {
+                      b.classList.remove('bg-sky-500/25', 'border-sky-400/40', 'border-sky-300/40');
+                      b.classList.add('bg-amber-500', 'text-white', 'border-amber-300');
+                      b.innerHTML = '<span>&#8635;</span> <span>New Update!</span>';
+                    });
+                  }
+                });
+              });
+            })
+            .catch(() => {});
         });
       }
     })();
