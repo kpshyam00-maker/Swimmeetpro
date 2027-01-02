@@ -903,6 +903,8 @@
             <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
               <span id="import-matched-badge" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">0 Matched</span>
               <span id="import-unmatched-badge" class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">0 Unmatched</span>
+              <span id="import-boys-badge" class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-800">Boys: 0</span>
+              <span id="import-girls-badge" class="px-2.5 py-1 rounded-full bg-pink-100 text-pink-800">Girls: 0</span>
               <label class="inline-flex items-center gap-1.5 text-slate-600 font-medium ml-2 cursor-pointer">
                 <input id="import-auto-create-events" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
                 Auto-create missing events
@@ -2770,10 +2772,10 @@
           const normHasRelay = /\brelay\b|\b4\s*x\s*\d+/i.test(norm);
           if (isRelayEv !== normHasRelay) return;
 
-          let distHit = new RegExp(`\b${evDist}\b`).test(norm);
+          let distHit = new RegExp(`\\b${evDist}\\b`).test(norm);
           if (isRelayEv && !distHit) {
             const relMatch = String(ev.name || '').match(/4\s*x\s*(\d+)/i);
-            if (relMatch) distHit = new RegExp(`4\s*x\s*${relMatch[1]}`, 'i').test(rawStr);
+            if (relMatch) distHit = new RegExp(`4\\s*x\\s*${relMatch[1]}`, 'i').test(rawStr);
           }
           const evStrokeCheck = isRelayEv ? normalizeText((ev.stroke || '').replace(/relay/i, '')) : evStroke;
           const strokeHit = evStrokeCheck && norm.includes(evStrokeCheck);
@@ -4314,7 +4316,43 @@
         document.getElementById('map-event').value = guessHeader(headers, [/event\s*#|ev\s*#/, /event\s*code/, /event\s*name/, /^event$/i, /race/]);
         document.getElementById('map-agegroup').value = guessHeader(headers, [/age\s*group/, /^group$/i, /category/, /division/, /^class$/i]);
         document.getElementById('map-team').value = guessHeader(headers, [/team/, /club/, /school/, /academy/, /org/]);
-        document.getElementById('map-gender').value = guessHeader(headers, [/gender/i, /\bsex\b/i, /m\s*\/\s*f/i, /b\s*\/\s*g/i, /boys?\s*\/\s*girls?/i, /male\s*\/\s*female/i]);
+        let genderColGuess = guessHeader(headers, [
+          /gender/i,
+          /\bsex\b/i,
+          /\bgend\b/i,
+          /\bgen\b/i,
+          /m\s*[-_/]\s*f/i,
+          /f\s*[-_/]\s*m/i,
+          /b\s*[-_/]\s*g/i,
+          /g\s*[-_/]\s*b/i,
+          /boys?\s*[-_/&]\s*girls?/i,
+          /girls?\s*[-_/&]\s*boys?/i,
+          /male\s*[-_/&]\s*female/i,
+          /female\s*[-_/&]\s*male/i
+        ]);
+        // Fallback: inspect cell values in each column if header name was unusual (e.g. "Category", "Section", "Type")
+        if (!genderColGuess && typeof parsedRows !== 'undefined' && parsedRows.length) {
+          const sampleRows = parsedRows.slice(0, 40);
+          const isGenderCell = (v) => {
+            const c = String(v ?? '').trim().replace(/[^a-z]/gi, '').toLowerCase();
+            if (!c) return false;
+            return /^(m|f|male|males|female|females|b|g|boy|boys|girl|girls|girsl|gril|w|wm|man|men|woman|women|lady|ladies|feamle|femele|fmale|femal|fem|gurl|gurls)$/.test(c);
+          };
+          let bestCol = '';
+          let bestScore = 0;
+          headers.forEach(h => {
+            const vals = sampleRows.map(r => String(r[h] ?? '').trim()).filter(Boolean);
+            if (vals.length < 1) return;
+            const hits = vals.filter(isGenderCell).length;
+            const ratio = hits / vals.length;
+            if (hits >= 1 && ratio >= 0.6 && ratio > bestScore) {
+              bestScore = ratio;
+              bestCol = h;
+            }
+          });
+          if (bestCol) genderColGuess = bestCol;
+        }
+        document.getElementById('map-gender').value = genderColGuess;
         document.getElementById('map-age').value = guessHeader(headers, [/^age$/i, /yrs/i, /years/i]);
         document.getElementById('map-dob').value = guessHeader(headers, [/dob/i, /d\.?o\.?b/i, /date\s*of\s*birth/i, /birth\s*date/i, /birthdate/i]);
         document.getElementById('map-time').value = guessHeader(headers, [/seed/, /entry\s*time/, /^time$/, /pb/, /best/]);
@@ -4394,31 +4432,48 @@
         return 'Group V (8 & Under)';
       }
 
-      function detectRowGender(genderRaw, rawEvent, rawAgeGroup, matched) {
-        const gClean = String(genderRaw || '').replace(/[^a-z]/gi, '').toLowerCase();
-        const combined = `${genderRaw || ''} ${rawEvent || ''} ${rawAgeGroup || ''}`.toLowerCase();
+      let currentImportSheetName = '';
 
-        // Strong explicit Female checks in Gender column
+      function detectRowGender(genderRaw, rawEvent, rawAgeGroup, matched, sheetName) {
+        const gRaw = String(genderRaw || '').trim();
+        const gClean = gRaw.replace(/[^a-z]/gi, '').toLowerCase();
+        const evAndGrp = `${rawEvent || ''} ${rawAgeGroup || ''}`.toLowerCase();
+        const sName = String(sheetName ?? currentImportSheetName ?? '').toLowerCase();
+
+        // 1) Strong explicit Female/Male checks in mapped Gender column
         if (gClean) {
-          if (/^(f|fem|female|females|g|girl|girls|girsl|w|wm|woman|women|lady|ladies|feamle)$/.test(gClean) ||
-              gClean.startsWith('fem') || gClean.includes('girl') || gClean.includes('girsl') || gClean.includes('woman') || gClean.includes('women') || gClean.includes('lady')) {
+          if (/^(f|fem|female|females|g|girl|girls|girsl|gril|gurl|gurls|w|wm|woman|women|womn|womem|lady|ladies|feamle|femele|fmale|femal)$/.test(gClean) ||
+              gClean.startsWith('fem') || gClean.startsWith('feam') || gClean.startsWith('girl') || gClean.startsWith('girsl') || gClean.startsWith('gril') || gClean.startsWith('gurl') ||
+              gClean.includes('woman') || gClean.includes('women') || gClean.includes('lady') || gClean.includes('ladies')) {
             return 'F';
           }
-          if (/^(m|male|males|b|boy|boys|man|men|gentleman|gentlemen)$/.test(gClean) ||
+          if (/^(m|male|males|b|boy|boys|man|men|gentleman|gentlemen|mal)$/.test(gClean) ||
               gClean.startsWith('mal') || gClean.includes('boy')) {
             return 'M';
           }
         }
 
-        // Check Event Name & Group/Category columns when Gender column is blank/ambiguous
-        if (/\b(female|females|girl|girls|girsl|woman|women|lady|ladies|feamle)\b/i.test(combined)) {
+        // 2) Explicit gender words in Event Name or Group/Category columns
+        if (/\b(female|females|girl|girls|girl'?s|girsl|gril|gurl|gurls|woman|women|women'?s|lady|ladies|feamle|femele|fmale|femal)\b/i.test(evAndGrp) ||
+            /[\(\[\-\/,\s](f|g)[\)\]\s.,]*$/i.test(evAndGrp) ||
+            /[\(\[](f|g|fem|female|girl|girls|w)[\)\]]/i.test(evAndGrp)) {
           return 'F';
         }
-        if (/\b(male|males|boy|boys|men|man)\b/i.test(combined)) {
+        if (/\b(male|males|boy|boys|boy'?s|men|men'?s|man)\b/i.test(evAndGrp) ||
+            /[\(\[\-\/,\s](m|b)[\)\]\s.,]*$/i.test(evAndGrp) ||
+            /[\(\[](m|b|male|boy|boys)[\)\]]/i.test(evAndGrp)) {
           return 'M';
         }
 
-        // Fallback to matched event gender
+        // 3) Check Excel Sheet Name (e.g. sheet named "Girls" / "Women" / "Female")
+        if (/\b(female|females|girl|girls|girsl|woman|women|lady|ladies)\b/i.test(sName)) {
+          return 'F';
+        }
+        if (/\b(male|males|boy|boys|men)\b/i.test(sName)) {
+          return 'M';
+        }
+
+        // 4) Fallback to matched event gender
         if (matched && matched.gender === 'Girls') return 'F';
         return 'M';
       }
@@ -4524,8 +4579,14 @@
         const matchedCount = mappedPreview.filter(r => r.matchedEventId).length;
         const unmatchedCount = mappedPreview.length - matchedCount;
 
+        const boysCount = mappedPreview.filter(r => r.gender !== 'F').length;
+        const girlsCount = mappedPreview.filter(r => r.gender === 'F').length;
         document.getElementById('import-matched-badge').textContent = `${matchedCount} Matched`;
         document.getElementById('import-unmatched-badge').textContent = `${unmatchedCount} Unmatched`;
+        const bBadge = document.getElementById('import-boys-badge');
+        const gBadge = document.getElementById('import-girls-badge');
+        if (bBadge) bBadge.textContent = `Boys: ${boysCount}`;
+        if (gBadge) gBadge.textContent = `Girls: ${girlsCount}`;
 
         // Populate group filter dropdown dynamically from Excel preview rows
         const grpSel = document.getElementById('import-group-filter');
@@ -4575,7 +4636,10 @@
             <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(r.name || '(Missing)')}</td>
             <td class="py-2 px-3"><span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold whitespace-nowrap">${escapeHtml(grpLabel)}</span></td>
             <td class="py-2 px-3 text-slate-600">${escapeHtml(r.team)}</td>
-            <td class="py-2 px-3 text-slate-600">${escapeHtml(r.gender)} / ${escapeHtml(r.age || '-')}</td>
+            <td class="py-2 px-3 whitespace-nowrap">
+              <button type="button" data-toggle-gender-idx="${origIdx}" title="Click to switch Boys (M) / Girls (F)" class="px-1.5 py-0.5 rounded font-bold text-[10px] border transition ${r.gender === 'F' ? 'bg-pink-100 text-pink-800 border-pink-300 hover:bg-pink-200' : 'bg-sky-100 text-sky-800 border-sky-300 hover:bg-sky-200'}">${r.gender === 'F' ? 'F (Girls)' : 'M (Boys)'}</button>
+              <span class="text-slate-600 ml-1">${escapeHtml(r.age || '-')}</span>
+            </td>
             <td class="py-2 px-3 font-mono text-slate-700">${escapeHtml(r.rawEvent || '-')}</td>
             <td class="py-2 px-3 font-mono text-slate-700">${escapeHtml(formatTime(r.seedTime))}</td>
             <td class="py-2 px-3">
@@ -4585,6 +4649,18 @@
             </td>
           </tr>
         `).join('');
+
+        tbody.querySelectorAll('[data-toggle-gender-idx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const i = Number(btn.dataset.toggleGenderIdx);
+            const row = mappedPreview[i];
+            if (!row) return;
+            row.gender = row.gender === 'F' ? 'M' : 'F';
+            const rematched = matchEventForRow(row.rawEvent, row.gender === 'F' ? 'Girls' : 'Boys', row.age !== '' ? String(row.age) : '', row.rawAgeGroup);
+            row.matchedEventId = rematched ? rematched.id : '';
+            renderImportPreviewTable();
+          });
+        });
 
         tbody.querySelectorAll('[data-preview-idx]').forEach(sel => {
           const i = Number(sel.dataset.previewIdx);
@@ -4601,6 +4677,7 @@
 
       function handleSheetSelection(sheetName) {
         if (!workbookRef) return;
+        currentImportSheetName = String(sheetName || '');
         const ws = workbookRef.Sheets[sheetName];
         const json = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false });
         if (!json.length) {
@@ -5158,11 +5235,12 @@
 
           if (!targetEventId && autoCreate && r.rawEvent) {
             // Re-check in case an earlier row in this same import just created the matching event
-            const existingNow = matchEventForRow(r.rawEvent, r.gender, r.age, r.rawAgeGroup);
-            if (existingNow) {
+            const gLabelForMatch = r.gender === 'F' ? 'Girls' : 'Boys';
+            const existingNow = matchEventForRow(r.rawEvent, gLabelForMatch, r.age, r.rawAgeGroup);
+            if (existingNow && existingNow.gender === gLabelForMatch) {
               targetEventId = existingNow.id;
             } else {
-              const details = parseEventDetails(r.rawEvent, r.gender, r.rawAgeGroup);
+              const details = parseEventDetails(r.rawEvent, gLabelForMatch, r.rawAgeGroup);
               const nextNum = state.events.length ? Math.max(...state.events.map(e => Number(e.num))) + 1 : 1;
               const newEv = {
                 id: uid('ev'),
