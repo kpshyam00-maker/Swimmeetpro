@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SwimMeet Pro — Swimming Meet Manager</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0c4a6e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SwimMeet Pro" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -528,9 +535,14 @@
             <span id="pub-cloud-badge" class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Live Cloud</span>
           </div>
         </div>
-        <button id="btn-pub-back-login" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-semibold flex items-center gap-1 transition">
-          <i data-lucide="log-in" class="w-3.5 h-3.5"></i> Official Login
-        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" data-pwa-install-btn class="pwa-install-btn px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Install App
+          </button>
+          <button id="btn-pub-back-login" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-semibold flex items-center gap-1 transition">
+            <i data-lucide="log-in" class="w-3.5 h-3.5"></i> Official Login
+          </button>
+        </div>
       </div>
       <div class="max-w-5xl mx-auto px-4 pb-2 flex items-center gap-1.5 overflow-x-auto">
         <button data-pub-tab="heats" class="pub-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-ocean-900 transition">Heat Sheets</button>
@@ -615,6 +627,9 @@
           <button id="btn-cloud-pill" type="button" title="Supabase Real-Time Cloud Sync Status" class="px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-600/50 text-[11px] font-semibold flex items-center gap-1.5 transition">
             <span id="cloud-pill-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
             <span id="cloud-pill-text" class="hidden sm:inline">Connecting...</span>
+          </button>
+          <button type="button" data-pwa-install-btn title="Install SwimMeet Pro on this device (Free, no Play Store)" class="pwa-install-btn px-2.5 py-1.5 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-100 border border-emerald-400/40 text-xs font-semibold flex items-center gap-1 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Install</span>
           </button>
           <button id="btn-logout" title="Sign out" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-100 border border-rose-400/30 text-xs font-semibold flex items-center gap-1 transition">
             <i data-lucide="log-out" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Logout</span>
@@ -8447,6 +8462,112 @@ Password: ${u.password}`;
       // Initial render gated by auth session + start live cloud sync
       applySessionUI(getCurrentUser());
       initSupabaseCloud().then(() => { pullLoginLogsFromCloud(); pullLedStateFromCloud(); pullLedBgFromCloud(); });
+    })();
+  </script>
+
+  <!-- PWA Install Guide Modal (iPhone / Safari / Manual fallback) -->
+  <div id="modal-pwa-install" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <img src="./icon-192.png" alt="SwimMeet Pro" class="w-11 h-11 rounded-xl shadow-sm border border-slate-200" />
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Install SwimMeet Pro App</h3>
+            <p class="text-xs text-slate-500">Free — No Play Store needed!</p>
+          </div>
+        </div>
+        <button id="btn-close-pwa-modal" type="button" class="text-slate-400 hover:text-slate-700 text-lg font-bold leading-none px-1">&times;</button>
+      </div>
+      <div id="pwa-install-steps" class="space-y-2.5 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-3.5 leading-relaxed"></div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btn-ok-pwa-modal" type="button" class="px-4 py-2 rounded-lg bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-bold transition">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      let deferredInstallPrompt = null;
+
+      function isStandalone() {
+        return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      }
+
+      function hideInstallButtonsIfInstalled() {
+        if (isStandalone()) {
+          document.querySelectorAll('.pwa-install-btn').forEach(btn => btn.classList.add('hidden'));
+        }
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        document.querySelectorAll('.pwa-install-btn').forEach(btn => btn.classList.remove('hidden'));
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        document.querySelectorAll('.pwa-install-btn').forEach(btn => btn.classList.add('hidden'));
+      });
+
+      function showManualInstallGuide() {
+        const modal = document.getElementById('modal-pwa-install');
+        const steps = document.getElementById('pwa-install-steps');
+        if (!modal || !steps) return;
+        const ua = navigator.userAgent || '';
+        const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+        if (isIOS) {
+          steps.innerHTML =
+            '<div class="font-bold text-slate-900">iPhone / iPad (Safari):</div>' +
+            '<ol class="list-decimal pl-4 space-y-1">' +
+            '<li>Tap the <strong>Share</strong> icon (square with arrow up) at the bottom.</li>' +
+            '<li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>' +
+            '<li>Tap <strong>Add</strong> — SwimMeet Pro icon appears on your home screen!</li>' +
+            '</ol>';
+        } else {
+          steps.innerHTML =
+            '<div class="font-bold text-slate-900">Android (Chrome) / Desktop:</div>' +
+            '<ol class="list-decimal pl-4 space-y-1">' +
+            '<li>Tap the browser menu (<strong>&#8942;</strong> three dots) at top-right.</li>' +
+            '<li>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>' +
+            '<li>Confirm <strong>Install</strong> — it opens full-screen like a native app!</li>' +
+            '</ol>' +
+            '<div class="mt-2 pt-2 border-t border-slate-200 text-[11px] text-slate-500">' +
+            'Tip: Share <strong>#live</strong> link with parents so they install read-only Live Results &amp; Heat Lists.' +
+            '</div>';
+        }
+        modal.classList.remove('hidden');
+      }
+
+      document.querySelectorAll('.pwa-install-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            try {
+              await deferredInstallPrompt.userChoice;
+            } catch (_) {}
+            deferredInstallPrompt = null;
+          } else {
+            showManualInstallGuide();
+          }
+        });
+      });
+
+      ['btn-close-pwa-modal', 'btn-ok-pwa-modal'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', () => {
+          const modal = document.getElementById('modal-pwa-install');
+          if (modal) modal.classList.add('hidden');
+        });
+      });
+
+      hideInstallButtonsIfInstalled();
+
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
     })();
   </script>
 </body>
