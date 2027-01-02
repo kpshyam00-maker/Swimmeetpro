@@ -770,6 +770,9 @@
             <button id="btn-open-add-event" class="px-3.5 py-2 bg-ocean-600 hover:bg-ocean-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Event
             </button>
+            <button id="btn-open-bulk-add-ev" type="button" title="Add multiple events by uploading an image (OCR) or pasting text" class="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i> Add Events (Image/Text)
+            </button>
             <button id="btn-open-add-entry" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
               <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Add Swimmer Entry
             </button>
@@ -1998,6 +2001,85 @@
         <button id="btn-cancel-order-img" type="button" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold rounded-lg transition">Cancel</button>
         <button id="btn-apply-order-img" type="button" disabled class="px-4 py-2 bg-emerald-600 disabled:bg-slate-300 disabled:text-slate-500 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition">
           Apply New Event Order
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Events via Image or Text Modal -->
+  <div id="modal-bulk-add-ev" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-3.5 bg-gradient-to-r from-ocean-900 to-teal-800 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-sm font-bold">Add Events via Image (OCR) or Text</h3>
+          <p class="text-[11px] text-sky-100/90">Upload an event list image/screenshot OR paste event lines — auto-detects Distance, Stroke, Gender &amp; Age Group</p>
+        </div>
+        <button id="btn-close-bulk-add-ev" type="button" class="text-sky-200 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto text-xs flex-1">
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl cursor-pointer flex items-center gap-1.5 transition">
+            <span>📷 Upload Events Image (JPG / PNG)</span>
+            <input id="input-bulk-ev-img" type="file" accept="image/*" class="hidden" />
+          </label>
+          <span id="bulk-ev-img-status" class="text-[11px] font-semibold text-slate-500">Upload an image or type/paste events below.</span>
+        </div>
+
+        <div id="bulk-ev-progress-wrap" class="hidden w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+          <div id="bulk-ev-progress-bar" class="bg-teal-500 h-2 transition-all duration-200" style="width: 0%;"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Default Group (if missing)</label>
+            <input id="bulk-ev-default-group" type="text" placeholder="e.g. Group I (A) (17-18 yrs)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Default Gender (if missing)</label>
+            <select id="bulk-ev-default-gender" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="both">Both (Boys &amp; Girls)</option>
+              <option value="Boys">Boys Only</option>
+              <option value="Girls">Girls Only</option>
+              <option value="Mixed">Mixed</option>
+            </select>
+          </div>
+          <label class="flex items-center gap-2 pt-4 text-[11px] font-bold text-slate-700 cursor-pointer">
+            <input id="bulk-ev-skip-dups" type="checkbox" checked class="rounded text-teal-600" />
+            Skip duplicate existing events
+          </label>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Event List Text (1 event per line — supports headings like "Group II Boys:")</label>
+          <textarea id="bulk-ev-text" rows="7" placeholder="Examples:&#10;Group I (A) Boys&#10;50m Freestyle&#10;100m Freestyle&#10;50m Backstroke Girls Group II&#10;4x50m Freestyle Relay Boys Group III&#10;200m IM Both Senior / Open" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-[11px] outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button id="btn-bulk-ev-preview" type="button" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-lg transition">
+            Parse &amp; Preview Events
+          </button>
+          <span id="bulk-ev-count-badge" class="text-[11px] font-bold text-slate-600">0 events parsed</span>
+        </div>
+
+        <div id="bulk-ev-preview-wrap" class="hidden border border-slate-200 rounded-xl overflow-hidden max-h-56 overflow-y-auto">
+          <table class="w-full text-[11px] text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-600 uppercase text-[10px] sticky top-0">
+              <tr>
+                <th class="px-2.5 py-1.5">#</th>
+                <th class="px-2.5 py-1.5">Event Name</th>
+                <th class="px-2.5 py-1.5">Gender</th>
+                <th class="px-2.5 py-1.5">Age Group</th>
+                <th class="px-2.5 py-1.5 text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody id="bulk-ev-preview-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 shrink-0">
+        <button id="btn-cancel-bulk-add-ev" type="button" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold rounded-lg transition">Cancel</button>
+        <button id="btn-confirm-bulk-add-ev" type="button" disabled class="px-4 py-2 bg-teal-600 disabled:bg-slate-300 disabled:text-slate-500 hover:bg-teal-700 text-white text-xs font-bold rounded-lg transition">
+          Add Events to Program
         </button>
       </div>
     </div>
@@ -8010,6 +8092,209 @@ Password: ${u.password}`;
           win.document.close();
         });
       }
+
+      // ==================== ADD EVENTS VIA IMAGE (OCR) OR TEXT ====================
+      let parsedBulkEvents = [];
+
+      function detectStrokeAndName(line) {
+        const raw = String(line || '').trim();
+        const isRelay = /\brelay\b|\b4\s*x\s*(\d+)/i.test(raw);
+        if (isRelay) {
+          const rm = raw.match(/4\s*x\s*(\d+)/i);
+          const legDist = rm ? parseInt(rm[1], 10) : 50;
+          const isMed = /medley/i.test(raw);
+          return {
+            distance: legDist * 4,
+            stroke: isMed ? 'Medley Relay' : 'Free Relay',
+            name: `4x${legDist}m ${isMed ? 'Medley Relay' : 'Freestyle Relay'}`
+          };
+        }
+        const dm = raw.match(/(?:^|\D)(25|50|100|200|400|800|1500)(?=\s*m\b|\D|$)/i);
+        if (!dm) return null;
+        const dist = parseInt(dm[1], 10);
+        const low = raw.toLowerCase();
+        let stroke = '';
+        if (/backstroke|\bback\b|\bbk\b/.test(low)) stroke = 'Backstroke';
+        else if (/breaststroke|\bbreast\b|\bbr\b/.test(low)) stroke = 'Breaststroke';
+        else if (/butterfly|\bfly\b|\bfl\b/.test(low)) stroke = 'Butterfly';
+        else if (/\bim\b|individual\s*medley|ind\.?\s*medley|\bmedley\b/.test(low)) stroke = 'IM';
+        else if (/freestyle|\bfree\b|\bfr\b/.test(low)) stroke = 'Freestyle';
+        if (!stroke) return null;
+        return { distance: dist, stroke, name: `${dist}m ${stroke}` };
+      }
+
+      function parseBulkEventsText() {
+        const rawText = document.getElementById('bulk-ev-text').value || '';
+        const defGrpRaw = (document.getElementById('bulk-ev-default-group').value || '').trim();
+        const defGen = document.getElementById('bulk-ev-default-gender').value || 'both';
+        const skipDups = document.getElementById('bulk-ev-skip-dups').checked;
+
+        let activeGrp = defGrpRaw ? canonicalizeGroupLabel(defGrpRaw) : 'Senior / Open';
+        let activeGen = defGen;
+
+        const existingSigs = new Set(
+          state.events.map(e => `${String(e.name || '').trim().toLowerCase()}|${e.gender}|${String(canonicalizeGroupLabel(e.ageGroup) || e.ageGroup || '').trim().toLowerCase()}`)
+        );
+        const seenInBatch = new Set();
+        const results = [];
+
+        rawText.split(/\r?\n/).forEach(rawLine => {
+          const line = rawLine.trim();
+          if (!line || line.length < 3) return;
+
+          const detected = detectStrokeAndName(line);
+          const lineGk = extractGroupKey(line);
+          const hasFemale = /\b(girls?|women|female|ladies)\b/i.test(line);
+          const hasMale = /\b(boys?|men|male)\b/i.test(line);
+          const hasMixed = /\bmixed\b/i.test(line);
+          const hasBoth = /\bboth\b/i.test(line);
+
+          // If line has NO stroke/distance, treat it as a Group/Gender section heading!
+          if (!detected) {
+            if (lineGk) {
+              activeGrp = canonicalizeGroupLabel(line) || activeGrp;
+            }
+            if (hasBoth || (hasFemale && hasMale)) activeGen = 'both';
+            else if (hasFemale) activeGen = 'Girls';
+            else if (hasMale) activeGen = 'Boys';
+            else if (hasMixed) activeGen = 'Mixed';
+            return;
+          }
+
+          const lineGrp = lineGk ? canonicalizeGroupLabel(line) : activeGrp;
+          let genders = [];
+          if (hasBoth || (hasFemale && hasMale)) genders = ['Boys', 'Girls'];
+          else if (hasFemale) genders = ['Girls'];
+          else if (hasMale) genders = ['Boys'];
+          else if (hasMixed) genders = ['Mixed'];
+          else if (activeGen === 'both') genders = ['Boys', 'Girls'];
+          else genders = [activeGen];
+
+          genders.forEach(gender => {
+            const sig = `${detected.name.toLowerCase()}|${gender}|${lineGrp.toLowerCase()}`;
+            const isDup = existingSigs.has(sig) || seenInBatch.has(sig);
+            seenInBatch.add(sig);
+            results.push({
+              name: detected.name,
+              distance: detected.distance,
+              stroke: detected.stroke,
+              gender,
+              ageGroup: lineGrp,
+              isDup,
+              willAdd: !(skipDups && isDup)
+            });
+          });
+        });
+
+        parsedBulkEvents = results;
+        const wrap = document.getElementById('bulk-ev-preview-wrap');
+        const tbody = document.getElementById('bulk-ev-preview-tbody');
+        const badge = document.getElementById('bulk-ev-count-badge');
+        const addBtn = document.getElementById('btn-confirm-bulk-add-ev');
+        const addCount = results.filter(r => r.willAdd).length;
+
+        badge.textContent = `${addCount} new event(s) ready (${results.length - addCount} duplicate skipped)`;
+        addBtn.disabled = addCount === 0;
+        addBtn.textContent = addCount > 0 ? `Add ${addCount} Events to Program` : 'Add Events to Program';
+
+        if (!results.length) {
+          wrap.classList.remove('hidden');
+          tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-amber-700 bg-amber-50">No events detected. Include distance + stroke (e.g., "50m Freestyle Boys Group I (A)").</td></tr>';
+          return;
+        }
+
+        wrap.classList.remove('hidden');
+        tbody.innerHTML = results.map((r, idx) => `
+          <tr class="${r.willAdd ? 'bg-white' : 'bg-slate-50 opacity-60'}">
+            <td class="px-2.5 py-1.5 font-mono text-slate-500">${idx + 1}</td>
+            <td class="px-2.5 py-1.5 font-bold text-slate-900">${escapeHtml(r.name)}</td>
+            <td class="px-2.5 py-1.5">${escapeHtml(r.gender)}</td>
+            <td class="px-2.5 py-1.5 text-slate-700">${escapeHtml(r.ageGroup)}</td>
+            <td class="px-2.5 py-1.5 text-center">
+              ${r.isDup
+                ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Duplicate</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">New</span>'}
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      const btnOpenBulk = document.getElementById('btn-open-bulk-add-ev');
+      if (btnOpenBulk) btnOpenBulk.addEventListener('click', () => {
+        document.getElementById('modal-bulk-add-ev').classList.remove('hidden');
+      });
+      ['btn-close-bulk-add-ev', 'btn-cancel-bulk-add-ev'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', () => document.getElementById('modal-bulk-add-ev').classList.add('hidden'));
+      });
+      ['btn-bulk-ev-preview', 'bulk-ev-skip-dups', 'bulk-ev-default-gender', 'bulk-ev-default-group'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('click', id === 'btn-bulk-ev-preview' ? parseBulkEventsText : () => {});
+          if (id !== 'btn-bulk-ev-preview') {
+            el.addEventListener('change', parseBulkEventsText);
+            el.addEventListener('input', parseBulkEventsText);
+          }
+        }
+      });
+
+      const inpBulkImg = document.getElementById('input-bulk-ev-img');
+      if (inpBulkImg) inpBulkImg.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const statusEl = document.getElementById('bulk-ev-img-status');
+        const pWrap = document.getElementById('bulk-ev-progress-wrap');
+        const pBar = document.getElementById('bulk-ev-progress-bar');
+        statusEl.textContent = 'Loading OCR engine...';
+        pWrap.classList.remove('hidden');
+        pBar.style.width = '10%';
+        try {
+          const Tess = await loadTesseractIfNeeded();
+          statusEl.textContent = 'Reading events from image...';
+          const result = await Tess.recognize(file, 'eng', {
+            logger: (m) => {
+              if (m && m.status === 'recognizing text' && typeof m.progress === 'number') {
+                const pct = Math.round(m.progress * 100);
+                pBar.style.width = pct + '%';
+                statusEl.textContent = `Reading image text... ${pct}%`;
+              }
+            }
+          });
+          document.getElementById('bulk-ev-text').value = (result && result.data && result.data.text) ? result.data.text.trim() : '';
+          pBar.style.width = '100%';
+          statusEl.textContent = 'Done! Review lines below & click "Add Events to Program".';
+          parseBulkEventsText();
+        } catch (err) {
+          statusEl.textContent = 'OCR failed — check internet or paste events text manually.';
+          toast('Could not read image: ' + (err.message || 'error'), 'error');
+        }
+        e.target.value = '';
+      });
+
+      const btnConfirmBulk = document.getElementById('btn-confirm-bulk-add-ev');
+      if (btnConfirmBulk) btnConfirmBulk.addEventListener('click', () => {
+        const toAdd = parsedBulkEvents.filter(r => r.willAdd);
+        if (!toAdd.length) return;
+        let nextNum = state.events.length ? Math.max(...state.events.map(e => Number(e.num))) + 1 : 1;
+        toAdd.forEach(item => {
+          state.events.push({
+            id: uid('ev'),
+            num: nextNum++,
+            name: item.name,
+            gender: item.gender,
+            ageGroup: item.ageGroup,
+            distance: item.distance,
+            stroke: item.stroke
+          });
+        });
+        sortEventsByStrokeRestOrder();
+        saveState();
+        renderAll();
+        document.getElementById('modal-bulk-add-ev').classList.add('hidden');
+        document.getElementById('bulk-ev-text').value = '';
+        parsedBulkEvents = [];
+        toast(`Added ${toAdd.length} event(s) to your Event Program!`, 'success');
+      });
 
       // Initial render gated by auth session + start live cloud sync
       applySessionUI(getCurrentUser());
