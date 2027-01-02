@@ -2290,6 +2290,8 @@
             <option value="Breaststroke">Breaststroke</option>
             <option value="Butterfly">Butterfly</option>
             <option value="IM">Individual Medley (IM)</option>
+            <option value="Freestyle Relay">Freestyle Relay (4 Swimmers)</option>
+            <option value="Medley Relay">Medley Relay (4 Swimmers)</option>
           </select>
         </div>
         <div class="col-span-2">
@@ -2318,22 +2320,50 @@
           <label class="block text-xs font-semibold text-slate-600 mb-1">Event</label>
           <select id="en-event" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-sky-500"></select>
         </div>
-        <div class="col-span-2">
+        <div id="en-single-name-wrap" class="col-span-2">
           <label class="block text-xs font-semibold text-slate-600 mb-1">Swimmer Full Name</label>
           <input id="en-name" type="text" placeholder="e.g., Arjun Karthik" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div id="en-relay-panel" class="hidden col-span-2 bg-indigo-50 border border-indigo-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-indigo-900">Relay Team — 4 Swimmers</span>
+            <span class="text-[10px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-full border border-indigo-200">Generic File: Club Name ONLY</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Leg 1 (Lead-off)</label>
+              <input id="en-relay-1" type="text" placeholder="Swimmer 1" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Leg 2</label>
+              <input id="en-relay-2" type="text" placeholder="Swimmer 2" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Leg 3</label>
+              <input id="en-relay-3" type="text" placeholder="Swimmer 3" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Leg 4 (Anchor)</label>
+              <input id="en-relay-4" type="text" placeholder="Swimmer 4" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Relay Squad Suffix (Optional, e.g. A or B)</label>
+            <input id="en-relay-squad" type="text" placeholder="Leave blank or enter A / B" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
         </div>
         <div class="col-span-2">
           <label class="block text-xs font-semibold text-slate-600 mb-1">Team / Club</label>
           <input id="en-team" type="text" placeholder="e.g., Madras Dolphins" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500" />
         </div>
-        <div>
+        <div id="en-gender-wrap">
           <label class="block text-xs font-semibold text-slate-600 mb-1">Gender</label>
           <select id="en-gender" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white outline-none">
             <option value="M">M (Boy/Men)</option>
             <option value="F">F (Girl/Women)</option>
           </select>
         </div>
-        <div>
+        <div id="en-age-wrap">
           <label class="block text-xs font-semibold text-slate-600 mb-1">Age</label>
           <input id="en-age" type="number" min="4" max="99" value="14" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none" />
         </div>
@@ -3330,7 +3360,7 @@
                   <td class="py-2 px-3 w-16 text-center">
                     <span class="lane-pill ${isSelected ? 'bg-amber-500 text-white' : 'bg-ocean-100 text-ocean-800'}">${sw.lane}</span>
                   </td>
-                  <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(sw.name)}</td>
+                  <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(isRelayEventObj(ev) ? (sw.team || sw.name || 'Unattached') : sw.name)}</td>
                   <td class="py-2 px-3 text-slate-600 text-center">${escapeHtml(sw.age || '-')}</td>
                   <td class="py-2 px-3 text-slate-700">${escapeHtml(sw.team || 'Unattached')}</td>
                   <td class="py-2 px-3 text-right font-mono font-semibold">
@@ -3345,7 +3375,7 @@
                     <button
                       data-swap-event="${ev.id}"
                       data-swap-entry="${sw.id}"
-                      data-swap-name="${escapeHtml(sw.name)}"
+                      data-swap-name="${escapeHtml(isRelayEventObj(ev) ? (sw.team || sw.name || 'Unattached') : sw.name)}"
                       data-swap-heat="${h.heatNum}"
                       data-swap-lane="${sw.lane}"
                       class="px-2 py-1 rounded-md text-[10px] font-bold transition ${
@@ -4176,8 +4206,8 @@
                             <div class="flex items-center gap-2 min-w-0">
                               <span class="w-5 h-5 rounded-full bg-ocean-100 text-ocean-800 text-[10px] font-extrabold flex items-center justify-center shrink-0">${sw.lane}</span>
                               <div class="truncate">
-                                <span class="font-bold text-slate-900">${escapeHtml(sw.name)}</span>
-                                <span class="text-[10px] text-slate-500 ml-1">${escapeHtml(sw.team || '')}</span>
+                                <span class="font-bold text-slate-900">${escapeHtml(isRelayEventObj(ev) ? (sw.team || sw.name || 'Unattached') : sw.name)}</span>
+                                ${isRelayEventObj(ev) ? '' : `<span class="text-[10px] text-slate-500 ml-1">${escapeHtml(sw.team || '')}</span>`}
                               </div>
                             </div>
                             <span class="font-mono font-bold text-slate-700 text-[11px] ml-2 shrink-0">${escapeHtml(formatTime(sw.seedTime))}</span>
@@ -4276,12 +4306,20 @@
           const evEntries = state.entries.filter(e => e.eventId === ev.id);
           evEntries.forEach(en => {
             const hl = hlMap[en.id] || { heat: 0, lane: 0 };
-            lines.push(`D0|${ev.num}|${en.name}|${en.gender}|${en.age}|${en.team || 'Unattached'}|${formatTime(en.seedTime)}|H${hl.heat}|L${hl.lane}`);
+            const isRel = isRelayEventObj(ev);
+            const gName = isRel ? (en.team || en.name || 'Unattached') : en.name;
+            const gAge = isRel ? '' : (en.age || '');
+            lines.push(`D0|${ev.num}|${gName}|${en.gender}|${gAge}|${en.team || 'Unattached'}|${formatTime(en.seedTime)}|H${hl.heat}|L${hl.lane}`);
           });
         });
 
         lines.push(`Z0|TOTAL_EVENTS=${state.events.length}|TOTAL_ENTRIES=${state.entries.length}`);
         return lines.join('\n');
+      }
+
+      function isRelayEventObj(ev) {
+        if (!ev) return false;
+        return !!(ev.isRelay || /relay/i.test(ev.stroke || '') || /relay|4\s*x\s*\d+/i.test(ev.name || ''));
       }
 
       function getCourseLengthMeters() {
@@ -4327,7 +4365,10 @@
             h.lanes.forEach(sw => {
               const seed = formatTime(sw.seedTime);
               const teamCode = (sw.team || 'UNAT').replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase() || 'UNAT';
-              lines.push(`L;${sw.lane};${sw.name};${sw.team || 'Unattached'};${teamCode};${sw.age || ''};${seed}`);
+              const isRel = isRelayEventObj(ev);
+              const sName = isRel ? (sw.team || sw.name || 'Unattached') : sw.name;
+              const sAge = isRel ? '' : (sw.age || '');
+              lines.push(`L;${sw.lane};${sName};${sw.team || 'Unattached'};${teamCode};${sAge};${seed}`);
             });
           });
         });
@@ -4443,7 +4484,7 @@
                 'Event': `${ev.gender} ${ev.name} (${ev.ageGroup})`,
                 'Heat': h.heatNum,
                 'Lane': l.lane,
-                'Swimmer Name': l.name,
+                'Swimmer Name': isRelayEventObj(ev) ? (l.team || l.name || 'Unattached') : l.name,
                 'Age': l.age,
                 'Team / Club': l.team,
                 'Seed Time': formatTime(l.seedTime),
@@ -5166,12 +5207,30 @@
         closeModal('modal-sfi');
         toast(`Created ${created} SFI standard events!`, 'success');
       });
+      function syncEntryModalRelayUI() {
+        const evId = document.getElementById('en-event').value;
+        const ev = state.events.find(e => e.id === evId);
+        const isRel = isRelayEventObj(ev);
+        const singleWrap = document.getElementById('en-single-name-wrap');
+        const relayPanel = document.getElementById('en-relay-panel');
+        const genWrap = document.getElementById('en-gender-wrap');
+        const ageWrap = document.getElementById('en-age-wrap');
+        const saveBtn = document.getElementById('btn-save-entry');
+        if (singleWrap) singleWrap.classList.toggle('hidden', isRel);
+        if (relayPanel) relayPanel.classList.toggle('hidden', !isRel);
+        if (genWrap) genWrap.classList.toggle('hidden', isRel);
+        if (ageWrap) ageWrap.classList.toggle('hidden', isRel);
+        if (saveBtn) saveBtn.textContent = isRel ? 'Add Relay Team' : 'Add Entry';
+      }
+      document.getElementById('en-event').addEventListener('change', syncEntryModalRelayUI);
+
       document.getElementById('btn-open-add-entry').addEventListener('click', () => {
         if (!state.events.length) {
           toast('Please add at least one event first.', 'warning');
           return;
         }
         openModal('modal-entry');
+        syncEntryModalRelayUI();
       });
 
       document.getElementById('btn-save-event').addEventListener('click', () => {
@@ -5180,9 +5239,14 @@
         const distance = parseInt(document.getElementById('ev-dist').value, 10);
         const stroke = document.getElementById('ev-stroke').value;
         const ageGroup = document.getElementById('ev-age').value.trim() || 'Open';
-        const name = `${distance}m ${stroke}`;
+        const isRelay = /relay/i.test(stroke);
+        let name = `${distance}m ${stroke}`;
+        if (isRelay) {
+          const legDist = Math.round(distance / 4);
+          name = (legDist >= 25 && distance % 4 === 0) ? `4x${legDist}m ${stroke}` : `${distance}m ${stroke}`;
+        }
 
-        state.events.push({ id: uid('ev'), num, name, gender, ageGroup, distance, stroke });
+        state.events.push({ id: uid('ev'), num, name, gender, ageGroup, distance, stroke, isRelay });
         saveState();
         renderAll();
         closeModal('modal-event');
@@ -5191,12 +5255,53 @@
 
       document.getElementById('btn-save-entry').addEventListener('click', () => {
         const eventId = document.getElementById('en-event').value;
-        const name = document.getElementById('en-name').value.trim();
+        const ev = state.events.find(e => e.id === eventId);
+        const isRel = isRelayEventObj(ev);
         const team = document.getElementById('en-team').value.trim() || 'Unattached';
-        const gender = document.getElementById('en-gender').value;
-        const age = parseInt(document.getElementById('en-age').value, 10) || '';
         const seedTime = document.getElementById('en-time').value.trim() || 'NT';
 
+        if (isRel) {
+          if (!document.getElementById('en-team').value.trim()) {
+            toast('Please enter Club / Team Name for the relay!', 'warning');
+            return;
+          }
+          const legs = [
+            document.getElementById('en-relay-1').value.trim(),
+            document.getElementById('en-relay-2').value.trim(),
+            document.getElementById('en-relay-3').value.trim(),
+            document.getElementById('en-relay-4').value.trim()
+          ].filter(Boolean);
+          const squad = document.getElementById('en-relay-squad').value.trim();
+          const teamLabel = squad ? `${team} (${squad})` : team;
+          const displayName = legs.length ? `${teamLabel} [${legs.join(', ')}]` : teamLabel;
+          const genderCode = (ev && ev.gender === 'Girls') ? 'F' : 'M';
+          state.entries.push({
+            id: uid('en'),
+            eventId,
+            name: displayName,
+            team: teamLabel,
+            gender: genderCode,
+            age: '',
+            seedTime,
+            checkedIn: false,
+            isRelayEntry: true,
+            relaySwimmers: legs
+          });
+          ['en-relay-1', 'en-relay-2', 'en-relay-3', 'en-relay-4', 'en-relay-squad'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+          });
+          saveState();
+          renderAll();
+          document.getElementById('en-time').value = 'NT';
+          closeModal('modal-entry');
+          toast(`Added Relay Team "${teamLabel}" (${legs.length} swimmers). Generic file will show club name ONLY!`, 'success');
+          return;
+        }
+
+        const name = document.getElementById('en-name').value.trim();
+        const gender = document.getElementById('en-gender').value;
+        const age = parseInt(document.getElementById('en-age').value, 10) || '';
         if (!name) {
           toast('Please enter swimmer name', 'warning');
           return;
@@ -5525,8 +5630,8 @@
                   'Group': ev.ageGroup,
                   'Heat': h.heatNum,
                   'Lane': l.lane,
-                  'Swimmer Name': l.name,
-                  'Age': l.age,
+                  'Swimmer Name': isRelayEventObj(ev) ? (l.team || l.name || 'Unattached') : l.name,
+                  'Age': isRelayEventObj(ev) ? '' : l.age,
                   'Team / Club': l.team,
                   'Seed Time': formatTime(l.seedTime),
                   'Check-In': l.checkedIn ? 'Yes' : '',
@@ -5709,8 +5814,8 @@
                   'Event': `${ev.gender} ${ev.name} (${ev.ageGroup})`,
                   'Heat': h.heatNum,
                   'Lane': l.lane,
-                  'Swimmer Name': l.name,
-                  'Age': l.age,
+                  'Swimmer Name': isRelayEventObj(ev) ? (l.team || l.name || 'Unattached') : l.name,
+                  'Age': isRelayEventObj(ev) ? '' : l.age,
                   'Team / Club': l.team,
                   'Seed Time': formatTime(l.seedTime),
                   'Finish Time': ''
@@ -5730,7 +5835,9 @@
         [...state.events].sort((a, b) => a.num - b.num).forEach(ev => {
           seedEvent(ev.id, laneCount, mode).forEach(h => {
             h.lanes.forEach(l => {
-              lines.push([ev.num, `"${ev.gender} ${ev.name}"`, h.heatNum, l.lane, `"${l.name}"`, l.age, `"${l.team}"`, formatTime(l.seedTime), ''].join(','));
+              const csvName = isRelayEventObj(ev) ? (l.team || l.name || 'Unattached') : l.name;
+              const csvAge = isRelayEventObj(ev) ? '' : l.age;
+              lines.push([ev.num, `"${ev.gender} ${ev.name}"`, h.heatNum, l.lane, `"${csvName}"`, csvAge, `"${l.team}"`, formatTime(l.seedTime), ''].join(','));
             });
           });
         });
@@ -8696,7 +8803,7 @@ Password: ${u.password}`;
                 ${h.lanes.map(l => `
                   <tr style="border-bottom:1px solid #e2e8f0;">
                     <td style="padding:8px;text-align:center;font-weight:800;">${l.lane}</td>
-                    <td style="padding:8px;font-weight:700;">${escapeHtml(l.name)}</td>
+                    <td style="padding:8px;font-weight:700;">${escapeHtml(isRelayEventObj(l._origEvent) ? (l.team || l.name || 'Unattached') : l.name)}</td>
                     <td style="padding:8px;color:#4c1d95;font-weight:600;">#${l._origEvent.num} ${escapeHtml(l._origEvent.gender)} ${escapeHtml(l._origEvent.name)} (${escapeHtml(l._origEvent.ageGroup)})</td>
                     <td style="padding:8px;text-align:center;">${escapeHtml(l.age || '-')} / ${escapeHtml(l.gender || '-')}</td>
                     <td style="padding:8px;">${escapeHtml(l.team || 'Unattached')}</td>
@@ -8772,7 +8879,7 @@ Password: ${u.password}`;
                     ${h.lanes.map(l => `
                       <tr>
                         <td class="py-2 px-3 text-center"><span class="inline-flex w-6 h-6 items-center justify-center rounded-full bg-violet-100 text-violet-900 font-extrabold text-[11px]">${l.lane}</span></td>
-                        <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(l.name)}</td>
+                        <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(isRelayEventObj(l._origEvent) ? (l.team || l.name || 'Unattached') : l.name)}</td>
                         <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-violet-50 border border-violet-200 text-violet-800 text-[10px] font-bold">#${l._origEvent.num} ${escapeHtml(l._origEvent.gender)} ${escapeHtml(l._origEvent.name)} • ${escapeHtml(l._origEvent.ageGroup)}</span></td>
                         <td class="py-2 px-3 text-center text-slate-600">${escapeHtml(l.age || '-')} / ${escapeHtml(l.gender || '-')}</td>
                         <td class="py-2 px-3 text-slate-600">${escapeHtml(l.team || 'Unattached')}</td>
